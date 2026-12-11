@@ -42,13 +42,11 @@
     .btn-pick.drink { background: var(--drink); }
     .btn-pick.addon { background: var(--addon); }
 
-    /* 底部購物籃列 */
     .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; z-index: 30; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
     .cart-summary { font-size: 14px; font-weight: 700; }
     .btn-confirm-open { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
     .btn-confirm-open:disabled { background: #cbd5e1; cursor: not-allowed; }
 
-    /* 彈出視窗遮罩與底部抽屜 */
     .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: flex-end; z-index: 50; }
     .modal-mask.show { display: flex; }
     .sheet { background: #fff; width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0; padding: 16px; overflow-y: auto; }
@@ -69,23 +67,26 @@
     .preview-item { font-size: 14px; line-height: 1.4; }
     .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .action-row { display: flex; gap: 8px; }
+    .toast-msg { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 70; display: none; }
   </style>
 </head>
 <body>
 
+<div class="toast-msg" id="toastMsg"></div>
+
 <header>
   <div class="header-top">
-    <div class="header-title">📖 群組快速點餐</div>
+    <div class="header-title">群組快速點餐視窗</div>
     <div class="user-badge" id="userNameBadge">載入中...</div>
   </div>
-  <input type="search" id="searchInput" class="search-box" placeholder="🔍 搜尋餐點、飲料或加料..." oninput="renderMenu()" />
+  <input type="search" id="searchInput" class="search-box" placeholder="搜尋餐點、飲料或加料..." oninput="renderMenu()" />
 </header>
 
 <div class="tabs" id="catTabs">
   <div class="tab active" data-cat="ALL" onclick="setTab('ALL')">全部</div>
-  <div class="tab" data-cat="餐點" onclick="setTab('餐點')">🍱 餐點</div>
-  <div class="tab" data-cat="飲料" onclick="setTab('飲料')">🥤 飲料</div>
-  <div class="tab" data-cat="加料" onclick="setTab('加料')">🧋 加料</div>
+  <div class="tab" data-cat="餐點" onclick="setTab('餐點')">餐點</div>
+  <div class="tab" data-cat="飲料" onclick="setTab('飲料')">飲料</div>
+  <div class="tab" data-cat="加料" onclick="setTab('加料')">加料</div>
 </div>
 
 <div class="list" id="menuList">
@@ -97,7 +98,6 @@
   <button class="btn-confirm-open" id="openConfirmBtn" disabled onclick="openConfirmSheet()">✔ 確認內容</button>
 </div>
 
-<!-- 規格與數量彈出視窗 -->
 <div class="modal-mask" id="specModal">
   <div class="sheet">
     <div class="sheet-title">
@@ -112,11 +112,10 @@
   </div>
 </div>
 
-<!-- 訂單內容確認視窗（不顯示金額） -->
 <div class="modal-mask" id="confirmModal">
   <div class="sheet">
     <div class="sheet-title">
-      <span>🛒 訂單內容確認（核對資訊）</span>
+      <span>訂單內容確認</span>
       <span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('confirmModal')">✕</span>
     </div>
     <div style="font-size:12px;color:#64748b;">請核對品項、規格與數量是否正確（登記後將顯示金額）：</div>
@@ -126,18 +125,41 @@
 </div>
 
 <script>
-  // ====== 請填入你的實際設定 ======
-  const LIFF_ID = '2013132710-8VX62AcC';
-  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYjiRIhk5oAMcJG1dDvaLzqkCv_E64fy_IhS5slO7sOO5i79xqaCBWVFzhywYbgkd8/exec';
-  // ================================
+  // 首次初始化用備援值；之後由 GAS 指令碼屬性（LIFF_ID、GAS_API_URL）動態同步
+  let LIFF_ID = '請在此填入你的_LIFF_ID';
+  let GAS_API_URL = '請在此填入你的_GAS_部署網址_/exec';
 
   let menuData = [];
   let activeTab = 'ALL';
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
   let cart = [];
   let currentDraft = null;
+  let isSubmitting = false;
+
+  function showToast(msg) {
+    const el = document.getElementById('toastMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.style.display = 'none'; }, 1500);
+  }
+
+  async function syncConfigFromGas() {
+    if (!GAS_API_URL || GAS_API_URL.includes('請在此填入')) return;
+    try {
+      const res = await fetch(`${GAS_API_URL}?action=getConfig`);
+      const cfg = await res.json();
+      if (cfg && cfg.ok) {
+        if (cfg.liffId) LIFF_ID = cfg.liffId;
+        if (cfg.gasApiUrl) GAS_API_URL = cfg.gasApiUrl;
+        if (!userProfile.groupId && cfg.defaultGroupId) userProfile.groupId = cfg.defaultGroupId;
+      }
+    } catch (e) {}
+  }
 
   async function initApp() {
+    await syncConfigFromGas();
+
     try {
       await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn()) {
@@ -149,7 +171,7 @@
       userProfile = {
         userId: profile.userId,
         displayName: profile.displayName,
-        groupId: ctx.groupId || ctx.roomId || ''
+        groupId: ctx.groupId || ctx.roomId || userProfile.groupId || ''
       };
       document.getElementById('userNameBadge').textContent = userProfile.displayName;
     } catch (e) {
@@ -192,7 +214,7 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map((it, idx) => {
+    listEl.innerHTML = filtered.map(it => {
       const origIdx = menuData.indexOf(it);
       const isDrink = it.cat.includes('飲料');
       const isAddon = it.cat.includes('加料');
@@ -219,18 +241,17 @@
     const it = menuData[menuIdx];
     if (!it) return;
 
-    // 若直接點擊加料區項目，且購物籃已有品項，直接合併進最後一筆
     if (it.cat.includes('加料')) {
       if (cart.length > 0) {
         const last = cart[cart.length - 1];
         last.name = `${last.name}+${it.name}`;
         last.unitPrice = (Number(last.unitPrice) || 0) + (Number(it.price) || 0);
         updateBottomBar();
-        alert(`已將「${it.name}」併入【${last.name}】`);
+        showToast(`已併入加料：${it.name}`);
       } else {
         cart.push({ cat: '餐點', name: it.name, qty: 1, unitPrice: Number(it.price) || 0, sugar: '', ice: '', menuMsgId: it.msgId || '' });
         updateBottomBar();
-        alert(`已加入【${it.name}】`);
+        showToast(`已加入：${it.name}`);
       }
       return;
     }
@@ -350,21 +371,21 @@
 
     closeModal('specModal');
     updateBottomBar();
+    showToast(`已加入：${finalName}`);
   }
 
   function updateBottomBar() {
     const totalQty = cart.reduce((s, it) => s + it.qty, 0);
     document.getElementById('cartCountText').textContent = totalQty > 0 ? `已選 ${cart.length} 項（共 ${totalQty} 份/杯）` : '尚未選擇品項';
-    document.getElementById('openConfirmBtn').disabled = cart.length === 0;
+    document.getElementById('openConfirmBtn').disabled = cart.length === 0 || isSubmitting;
   }
 
   function openConfirmSheet() {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || isSubmitting) return;
     renderConfirmSheet();
     document.getElementById('confirmModal').classList.add('show');
   }
 
-  // 訂單確認僅顯示品項、規格與數量，不顯示金額
   function renderConfirmSheet() {
     const listEl = document.getElementById('confirmList');
     const actEl = document.getElementById('confirmActions');
@@ -409,9 +430,13 @@
   }
 
   async function submitFinalOrder() {
+    if (isSubmitting || cart.length === 0) return;
+    isSubmitting = true;
     const btn = document.getElementById('finalSubmitBtn');
     btn.disabled = true;
     btn.textContent = '送出登記中...';
+
+    const itemsToSend = cart.map(it => Object.assign({}, it));
 
     try {
       const res = await fetch(GAS_API_URL, {
@@ -422,25 +447,32 @@
           userId: userProfile.userId,
           displayName: userProfile.displayName,
           groupId: userProfile.groupId,
-          items: cart
+          items: itemsToSend
         })
       });
       const data = await res.json();
       if (data.ok) {
         cart = [];
+        isSubmitting = false;
         updateBottomBar();
         closeModal('confirmModal');
-        if (liff.isInClient()) liff.closeWindow();
-        else alert(data.replyText);
+        showToast('已登記完成！');
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          setTimeout(() => liff.closeWindow(), 250);
+        }
       } else {
+        isSubmitting = false;
         alert(`登記失敗：${data.error || '請稍後再試'}`);
         btn.disabled = false;
         btn.textContent = '✅ 確認送出';
+        updateBottomBar();
       }
     } catch (err) {
+      isSubmitting = false;
       alert('網路連線異常，請重試');
       btn.disabled = false;
       btn.textContent = '✅ 確認送出';
+      updateBottomBar();
     }
   }
 
