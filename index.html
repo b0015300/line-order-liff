@@ -6,68 +6,55 @@
   <title>群組快速點餐視窗</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
-    :root {
-      --primary: #0f766e;
-      --drink: #0284c7;
-      --addon: #d97706;
-      --danger: #dc2626;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 84px; }
-    header { position: sticky; top: 0; z-index: 20; background: #1e293b; color: #fff; padding: 12px 14px; }
-    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .header-title { font-size: 16px; font-weight: 700; }
-    .user-badge { font-size: 12px; background: rgba(255,255,255,0.15); padding: 3px 8px; border-radius: 12px; }
-    .search-box { width: 100%; padding: 8px 12px; border-radius: 8px; border: none; font-size: 14px; outline: none; }
-    .tabs { display: flex; gap: 6px; padding: 10px 14px 4px; overflow-x: auto; background: var(--bg); position: sticky; top: 82px; z-index: 15; }
-    .tab { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; cursor: pointer; }
-    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .list { padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
-    .item-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .item-info { flex: 1; }
-    .item-cat { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-bottom: 3px; font-weight: 600; }
-    .cat-food { background: #ccfbf1; color: #0f766e; }
-    .cat-drink { background: #e0f2fe; color: #0284c7; }
-    .cat-addon { background: #fef3c7; color: #b45309; }
-    .item-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
-    .item-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .item-right { display: flex; align-items: center; gap: 8px; }
-    .item-price { font-size: 14px; font-weight: 700; color: var(--muted); }
-    .btn-pick { border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: #fff; background: var(--primary); cursor: pointer; }
-    .btn-pick.drink { background: var(--drink); }
-    .btn-pick.addon { background: var(--addon); }
-
-    .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; z-index: 30; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
-    .cart-summary { font-size: 14px; font-weight: 700; }
-    .btn-confirm-open { background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .btn-confirm-open:disabled { background: #cbd5e1; cursor: not-allowed; }
-
-    .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: flex-end; z-index: 50; }
-    .modal-mask.show { display: flex; }
-    .sheet { background: #fff; width: 100%; max-height: 85vh; border-radius: 16px 16px 0 0; padding: 16px; overflow-y: auto; }
-    .sheet-title { font-size: 17px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-    .sec-label { font-size: 13px; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
-    .opt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .qty-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-    .opt-btn { padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; font-size: 14px; font-weight: 600; color: var(--text); text-align: center; cursor: pointer; }
-    .opt-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .opt-btn.drink-sel { background: var(--drink); color: #fff; border-color: var(--drink); }
-    .sheet-actions { display: flex; gap: 8px; margin-top: 16px; }
-    .btn-full { flex: 1; padding: 11px; border-radius: 10px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .btn-sec { background: #e2e8f0; color: var(--text); }
-    .btn-pri { background: var(--primary); color: #fff; }
-    .btn-warn { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
-
-    .preview-list { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 10px 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
-    .preview-item { font-size: 14px; line-height: 1.4; }
-    .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-    .action-row { display: flex; gap: 8px; }
-    .toast-msg { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 70; display: none; }
+    :root { --primary:#0f766e; --drink:#0284c7; --addon:#d97706; --danger:#dc2626; --bg:#f8fafc; --card:#fff; --text:#1e293b; --muted:#64748b; --border:#e2e8f0; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:84px; }
+    header { position:sticky; top:0; z-index:20; background:#1e293b; color:#fff; padding:12px 14px; }
+    .header-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .header-title { font-size:16px; font-weight:700; }
+    .user-badge { font-size:12px; background:rgba(255,255,255,0.15); padding:3px 8px; border-radius:12px; }
+    .search-box { width:100%; padding:8px 12px; border-radius:8px; border:none; font-size:14px; outline:none; }
+    .tabs { display:flex; gap:6px; padding:10px 14px 4px; overflow-x:auto; background:var(--bg); position:sticky; top:82px; z-index:15; }
+    .tab { padding:6px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap; cursor:pointer; }
+    .tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .list { padding:8px 14px; display:flex; flex-direction:column; gap:8px; }
+    .item-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .item-info { flex:1; }
+    .item-cat { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; margin-bottom:3px; font-weight:600; }
+    .cat-food { background:#ccfbf1; color:#0f766e; }
+    .cat-drink { background:#e0f2fe; color:#0284c7; }
+    .cat-addon { background:#fef3c7; color:#b45309; }
+    .item-name { font-size:15px; font-weight:600; line-height:1.3; }
+    .item-note { font-size:12px; color:var(--muted); margin-top:2px; }
+    .item-right { display:flex; align-items:center; gap:8px; }
+    .item-price { font-size:14px; font-weight:700; color:var(--muted); }
+    .btn-pick { border:none; border-radius:8px; padding:7px 12px; font-size:13px; font-weight:700; color:#fff; background:var(--primary); cursor:pointer; }
+    .btn-pick.drink { background:var(--drink); }
+    .btn-pick.addon { background:var(--addon); }
+    .bottom-bar { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--border); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; z-index:30; box-shadow:0 -2px 10px rgba(0,0,0,0.05); }
+    .cart-summary { font-size:14px; font-weight:700; }
+    .btn-confirm-open { background:var(--primary); color:#fff; border:none; border-radius:10px; padding:10px 18px; font-size:14px; font-weight:700; cursor:pointer; }
+    .btn-confirm-open:disabled { background:#cbd5e1; cursor:not-allowed; }
+    .modal-mask { position:fixed; inset:0; background:rgba(15,23,42,0.55); display:none; align-items:flex-end; z-index:50; }
+    .modal-mask.show { display:flex; }
+    .sheet { background:#fff; width:100%; max-height:85vh; border-radius:16px 16px 0 0; padding:16px; overflow-y:auto; }
+    .sheet-title { font-size:17px; font-weight:700; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+    .sec-label { font-size:13px; font-weight:700; color:var(--muted); margin:12px 0 6px; }
+    .opt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .qty-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+    .opt-btn { padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:#f8fafc; font-size:14px; font-weight:600; color:var(--text); text-align:center; cursor:pointer; }
+    .opt-btn.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .opt-btn.drink-sel { background:var(--drink); color:#fff; border-color:var(--drink); }
+    .sheet-actions { display:flex; gap:8px; margin-top:16px; }
+    .btn-full { flex:1; padding:11px; border-radius:10px; border:none; font-size:14px; font-weight:700; cursor:pointer; }
+    .btn-sec { background:#e2e8f0; color:var(--text); }
+    .btn-pri { background:var(--primary); color:#fff; }
+    .btn-warn { background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
+    .preview-list { border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:10px 0; margin:10px 0; display:flex; flex-direction:column; gap:8px; }
+    .preview-item { font-size:14px; line-height:1.4; }
+    .action-stack { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+    .action-row { display:flex; gap:8px; }
+    .toast-msg { position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:8px 16px; border-radius:999px; font-size:13px; z-index:70; display:none; }
   </style>
 </head>
 <body>
@@ -90,7 +77,7 @@
 </div>
 
 <div class="list" id="menuList">
-  <div style="text-align:center;color:#64748b;padding:30px;">正在載入今日菜單...</div>
+  <div style="text-align:center;color:#64748b;padding:30px;">載入菜單中...</div>
 </div>
 
 <div class="bottom-bar">
@@ -100,10 +87,7 @@
 
 <div class="modal-mask" id="specModal">
   <div class="sheet">
-    <div class="sheet-title">
-      <span id="specModalTitle">品項設定</span>
-      <span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('specModal')">✕</span>
-    </div>
+    <div class="sheet-title"><span id="specModalTitle">品項設定</span><span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('specModal')">✕</span></div>
     <div id="specModalBody"></div>
     <div class="sheet-actions">
       <button class="btn-full btn-sec" onclick="closeModal('specModal')">取消</button>
@@ -114,10 +98,7 @@
 
 <div class="modal-mask" id="confirmModal">
   <div class="sheet">
-    <div class="sheet-title">
-      <span>訂單內容確認</span>
-      <span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('confirmModal')">✕</span>
-    </div>
+    <div class="sheet-title"><span>訂單內容確認</span><span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('confirmModal')">✕</span></div>
     <div style="font-size:12px;color:#64748b;">請核對品項、規格與數量是否正確（登記後將顯示金額）：</div>
     <div class="preview-list" id="confirmList"></div>
     <div class="action-stack" id="confirmActions"></div>
@@ -125,222 +106,149 @@
 </div>
 
 <script>
-  // 首次初始化用備援值；之後由 GAS 指令碼屬性（LIFF_ID、GAS_API_URL）動態同步
-  let LIFF_ID = 'LIFF_ID';
-  let GAS_API_URL = 'GAS_API_URL';
+  // 首次填入後由 GAS 指令碼屬性（LIFF_ID、GAS_API_URL）同步
+  let LIFF_ID = '2013132710-8VX62AcC';
+  let GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYjiRIhk5oAMcJG1dDvaLzqkCv_E64fy_IhS5slO7sOO5i79xqaCBWVFzhywYbgkd8/exec';
 
-  let menuData = [];
-  let activeTab = 'ALL';
+  let menuData = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
-  let cart = [];
-  let currentDraft = null;
-  let isSubmitting = false;
 
   function showToast(msg) {
     const el = document.getElementById('toastMsg');
-    el.textContent = msg;
-    el.style.display = 'block';
+    el.textContent = msg; el.style.display = 'block';
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { el.style.display = 'none'; }, 1500);
+    showToast._t = setTimeout(() => { el.style.display = 'none'; }, 1400);
   }
 
-  async function syncConfigFromGas() {
-    if (!GAS_API_URL || GAS_API_URL.includes('請在此填入')) return;
-    try {
-      const res = await fetch(`${GAS_API_URL}?action=getConfig`);
-      const cfg = await res.json();
-      if (cfg && cfg.ok) {
-        if (cfg.liffId) LIFF_ID = cfg.liffId;
-        if (cfg.gasApiUrl) GAS_API_URL = cfg.gasApiUrl;
-        if (!userProfile.groupId && cfg.defaultGroupId) userProfile.groupId = cfg.defaultGroupId;
-      }
-    } catch (e) {}
+  function withTimeout_(promise, ms) {
+    return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   }
 
-  async function initApp() {
-    await syncConfigFromGas();
-
+  async function initLiffFast_() {
     try {
-      await liff.init({ liffId: LIFF_ID });
-      if (!liff.isLoggedIn()) {
-        liff.login();
+      if (typeof liff === 'undefined' || !LIFF_ID || LIFF_ID.includes('請在此填入')) {
+        document.getElementById('userNameBadge').textContent = '訪客模式';
         return;
       }
-      const profile = await liff.getProfile();
-      const ctx = liff.getContext() || {};
-      userProfile = {
-        userId: profile.userId,
-        displayName: profile.displayName,
-        groupId: ctx.groupId || ctx.roomId || userProfile.groupId || ''
-      };
+      await withTimeout_(liff.init({ liffId: LIFF_ID }), 2500);
+      if (!liff.isLoggedIn()) {
+        document.getElementById('userNameBadge').textContent = '請於 LINE 開啟';
+        return;
+      }
+      const [profile, ctx] = await Promise.all([
+        withTimeout_(liff.getProfile(), 1800).catch(() => null),
+        Promise.resolve(liff.getContext() || {})
+      ]);
+      if (profile) {
+        userProfile.userId = profile.userId || userProfile.userId;
+        userProfile.displayName = profile.displayName || userProfile.displayName;
+      }
+      if (ctx.groupId || ctx.roomId) userProfile.groupId = ctx.groupId || ctx.roomId;
       document.getElementById('userNameBadge').textContent = userProfile.displayName;
     } catch (e) {
-      document.getElementById('userNameBadge').textContent = '訪客模式';
+      document.getElementById('userNameBadge').textContent = '快速點餐';
     }
+  }
 
+  async function loadMenuFast_() {
+    if (!GAS_API_URL || GAS_API_URL.includes('請在此填入')) {
+      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">尚未設定 GAS_API_URL</div>';
+      return;
+    }
     try {
       const res = await fetch(`${GAS_API_URL}?action=getMenu`);
       const data = await res.json();
-      if (data.ok && Array.isArray(data.menu)) {
-        menuData = data.menu;
+      if (data && data.ok) {
+        if (data.liffId) LIFF_ID = data.liffId;
+        if (data.gasApiUrl) GAS_API_URL = data.gasApiUrl;
         if (!userProfile.groupId && data.defaultGroupId) userProfile.groupId = data.defaultGroupId;
+        if (Array.isArray(data.menu)) { menuData = data.menu; renderMenu(); return; }
       }
+      throw new Error('empty');
     } catch (err) {
-      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">菜單載入失敗，請重新開啟視窗</div>';
-      return;
+      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">菜單載入失敗，請點右上重新整理</div>';
     }
-    renderMenu();
+  }
+
+  async function initApp() {
+    await Promise.all([loadMenuFast_(), initLiffFast_()]);
   }
 
   function setTab(cat) {
     activeTab = cat;
-    document.querySelectorAll('.tab').forEach(el => {
-      el.classList.toggle('active', el.dataset.cat === cat);
-    });
+    document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.cat === cat));
     renderMenu();
   }
 
   function renderMenu() {
     const kw = document.getElementById('searchInput').value.trim().toLowerCase();
     const listEl = document.getElementById('menuList');
-    const filtered = menuData.filter(it => {
-      const matchCat = activeTab === 'ALL' || it.cat.includes(activeTab);
-      const matchKw = !kw || it.name.toLowerCase().includes(kw) || (it.note && it.note.toLowerCase().includes(kw));
-      return matchCat && matchKw;
-    });
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:30px;">找不到符合的品項</div>';
-      return;
-    }
+    const filtered = menuData.filter(it => (activeTab === 'ALL' || it.cat.includes(activeTab)) && (!kw || it.name.toLowerCase().includes(kw) || (it.note && it.note.toLowerCase().includes(kw))));
+    if (filtered.length === 0) { listEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:30px;">找不到符合的品項</div>'; return; }
 
     listEl.innerHTML = filtered.map(it => {
       const origIdx = menuData.indexOf(it);
-      const isDrink = it.cat.includes('飲料');
-      const isAddon = it.cat.includes('加料');
+      const isDrink = it.cat.includes('飲料'), isAddon = it.cat.includes('加料');
       const catClass = isAddon ? 'cat-addon' : (isDrink ? 'cat-drink' : 'cat-food');
       const btnClass = isAddon ? 'addon' : (isDrink ? 'drink' : '');
       const priceStr = it.price > 0 ? `$${it.price}` : (it.note || '時價');
-      return `
-        <div class="item-card">
-          <div class="item-info">
-            <span class="item-cat ${catClass}">${it.cat}</span>
-            <div class="item-name">${escapeHtml(it.name)}</div>
-            ${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}
-          </div>
-          <div class="item-right">
-            <span class="item-price">${priceStr}</span>
-            <button class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button>
-          </div>
-        </div>
-      `;
+      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${it.cat}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
     }).join('');
   }
 
   function openSpecSheet(menuIdx) {
     const it = menuData[menuIdx];
     if (!it) return;
-
     if (it.cat.includes('加料')) {
       if (cart.length > 0) {
         const last = cart[cart.length - 1];
         last.name = `${last.name}+${it.name}`;
         last.unitPrice = (Number(last.unitPrice) || 0) + (Number(it.price) || 0);
-        updateBottomBar();
-        showToast(`已併入加料：${it.name}`);
+        updateBottomBar(); showToast(`已併入加料：${it.name}`);
       } else {
         cart.push({ cat: '餐點', name: it.name, qty: 1, unitPrice: Number(it.price) || 0, sugar: '', ice: '', menuMsgId: it.msgId || '' });
-        updateBottomBar();
-        showToast(`已加入：${it.name}`);
+        updateBottomBar(); showToast(`已加入：${it.name}`);
       }
       return;
     }
 
     const isDrink = it.cat.includes('飲料');
     const sameBatchAddons = menuData.filter(m => m.cat.includes('加料') && (!it.msgId || m.msgId === it.msgId));
-
-    currentDraft = {
-      baseItem: it,
-      cat: isDrink ? '飲料' : '餐點',
-      upsize: '',
-      sugar: '',
-      ice: '',
-      qty: 1,
-      selectedAddons: [],
-      availableAddons: sameBatchAddons
-    };
-
+    currentDraft = { baseItem: it, cat: isDrink ? '飲料' : '餐點', upsize: '', sugar: '', ice: '', qty: 1, selectedAddons: [], availableAddons: sameBatchAddons };
     document.getElementById('specModalTitle').textContent = it.name;
     renderSpecBody();
     document.getElementById('specModal').classList.add('show');
   }
 
   function renderSpecBody() {
-    const d = currentDraft;
-    const isDrink = d.cat === '飲料';
-    const selClass = isDrink ? 'drink-sel' : 'selected';
+    const d = currentDraft, isDrink = d.cat === '飲料', selClass = isDrink ? 'drink-sel' : 'selected';
     let html = '';
-
     if (isDrink) {
-      const sugars = ['無糖', '微糖', '半糖', '少糖', '正常糖'];
-      const ices = ['熱', '溫', '去冰', '微冰', '半冰', '少冰', '正常冰'];
-      html += `<div class="sec-label">甜度</div><div class="opt-grid">` +
-        sugars.map(s => `<div class="opt-btn ${d.sugar === s ? selClass : ''}" onclick="toggleDraftField('sugar','${s}')">${s}</div>`).join('') + `</div>`;
-      html += `<div class="sec-label">冰塊 / 溫度</div><div class="opt-grid">` +
-        ices.map(i => `<div class="opt-btn ${d.ice === i ? selClass : ''}" onclick="toggleDraftField('ice','${i}')">${i}</div>`).join('') + `</div>`;
+      html += `<div class="sec-label">甜度</div><div class="opt-grid">` + ['無糖','微糖','半糖','少糖','正常糖'].map(s => `<div class="opt-btn ${d.sugar === s ? selClass : ''}" onclick="toggleDraftField('sugar','${s}')">${s}</div>`).join('') + `</div>`;
+      html += `<div class="sec-label">冰塊 / 溫度</div><div class="opt-grid">` + ['熱','溫','去冰','微冰','半冰','少冰','正常冰'].map(i => `<div class="opt-btn ${d.ice === i ? selClass : ''}" onclick="toggleDraftField('ice','${i}')">${i}</div>`).join('') + `</div>`;
     } else {
-      const upsizes = ['加大', '加飯', '加麵'];
-      html += `<div class="sec-label">份量調整（同份量，未選則為正常）</div><div class="opt-grid">` +
-        upsizes.map(u => `<div class="opt-btn ${d.upsize === u ? selClass : ''}" onclick="toggleDraftField('upsize','${u}')">${u}</div>`).join('') + `</div>`;
+      html += `<div class="sec-label">份量調整（同份量，未選則為正常）</div><div class="opt-grid">` + ['加大','加飯','加麵'].map(u => `<div class="opt-btn ${d.upsize === u ? selClass : ''}" onclick="toggleDraftField('upsize','${u}')">${u}</div>`).join('') + `</div>`;
     }
-
     if (d.availableAddons.length > 0) {
-      html += `<div class="sec-label">同份菜單加料（可複選，直接併入本筆）</div><div class="opt-grid">` +
-        d.availableAddons.map((a, idx) => {
-          const active = d.selectedAddons.includes(idx);
-          return `<div class="opt-btn ${active ? selClass : ''}" onclick="toggleDraftAddon(${idx})">${escapeHtml(a.name)}</div>`;
-        }).join('') + `</div>`;
+      html += `<div class="sec-label">同份菜單加料（可複選，直接併入本筆）</div><div class="opt-grid">` + d.availableAddons.map((a, idx) => `<div class="opt-btn ${d.selectedAddons.includes(idx) ? selClass : ''}" onclick="toggleDraftAddon(${idx})">${escapeHtml(a.name)}</div>`).join('') + `</div>`;
     }
-
-    html += `<div class="sec-label">數量選擇（1～10）</div><div class="qty-grid">` +
-      [1,2,3,4,5,6,7,8,9,10].map(n => `<div class="opt-btn ${d.qty === n ? selClass : ''}" onclick="setDraftQty(${n})">${n}</div>`).join('') + `</div>`;
-
+    html += `<div class="sec-label">數量選擇（1～10）</div><div class="qty-grid">` + [1,2,3,4,5,6,7,8,9,10].map(n => `<div class="opt-btn ${d.qty === n ? selClass : ''}" onclick="setDraftQty(${n})">${n}</div>`).join('') + `</div>`;
     document.getElementById('specModalBody').innerHTML = html;
   }
 
-  function toggleDraftField(field, val) {
-    currentDraft[field] = (currentDraft[field] === val) ? '' : val;
-    renderSpecBody();
-  }
-
-  function toggleDraftAddon(idx) {
-    const pos = currentDraft.selectedAddons.indexOf(idx);
-    if (pos >= 0) currentDraft.selectedAddons.splice(pos, 1);
-    else currentDraft.selectedAddons.push(idx);
-    renderSpecBody();
-  }
-
-  function setDraftQty(n) {
-    currentDraft.qty = n;
-    renderSpecBody();
-  }
+  function toggleDraftField(field, val) { currentDraft[field] = (currentDraft[field] === val) ? '' : val; renderSpecBody(); }
+  function toggleDraftAddon(idx) { const pos = currentDraft.selectedAddons.indexOf(idx); if (pos >= 0) currentDraft.selectedAddons.splice(pos, 1); else currentDraft.selectedAddons.push(idx); renderSpecBody(); }
+  function setDraftQty(n) { currentDraft.qty = n; renderSpecBody(); }
 
   function addConfiguredItemToCart() {
-    const d = currentDraft;
-    if (!d) return;
-
-    let finalName = d.baseItem.name;
-    let unitPrice = Number(d.baseItem.price) || 0;
-    let menuMsgId = d.baseItem.msgId || '';
+    const d = currentDraft; if (!d) return;
+    let finalName = d.baseItem.name, unitPrice = Number(d.baseItem.price) || 0, menuMsgId = d.baseItem.msgId || '';
 
     if (d.cat === '餐點' && d.upsize) {
       const lowBase = finalName.toLowerCase();
       const variant = menuData.find(m => !m.cat.includes('飲料') && (m.name.toLowerCase() === `${lowBase}(${d.upsize})` || m.name.toLowerCase() === `${lowBase}（${d.upsize}）` || (d.upsize === '加大' && (m.name.toLowerCase() === `${lowBase}(大)` || m.name.toLowerCase() === `${lowBase}（大）`))));
-      if (variant) {
-        finalName = variant.name;
-        unitPrice = Number(variant.price) || 0;
-        menuMsgId = variant.msgId || menuMsgId;
-      } else {
+      if (variant) { finalName = variant.name; unitPrice = Number(variant.price) || 0; menuMsgId = variant.msgId || menuMsgId; }
+      else {
         const addonPriceItem = menuData.find(m => m.name.trim() === d.upsize);
         if (addonPriceItem) unitPrice += (Number(addonPriceItem.price) || 0);
         finalName = `${finalName}(${d.upsize})`;
@@ -349,29 +257,12 @@
 
     if (d.selectedAddons.length > 0) {
       const addonNames = [];
-      d.selectedAddons.forEach(idx => {
-        const a = d.availableAddons[idx];
-        if (a) {
-          addonNames.push(a.name);
-          unitPrice += (Number(a.price) || 0);
-        }
-      });
+      d.selectedAddons.forEach(idx => { const a = d.availableAddons[idx]; if (a) { addonNames.push(a.name); unitPrice += (Number(a.price) || 0); } });
       if (addonNames.length > 0) finalName = `${finalName}+${addonNames.join('+')}`;
     }
 
-    cart.push({
-      cat: d.cat,
-      name: finalName,
-      qty: d.qty,
-      unitPrice,
-      sugar: d.sugar,
-      ice: d.ice,
-      menuMsgId
-    });
-
-    closeModal('specModal');
-    updateBottomBar();
-    showToast(`已加入：${finalName}`);
+    cart.push({ cat: d.cat, name: finalName, qty: d.qty, unitPrice, sugar: d.sugar, ice: d.ice, menuMsgId });
+    closeModal('specModal'); updateBottomBar(); showToast(`已加入：${finalName}`);
   }
 
   function updateBottomBar() {
@@ -380,21 +271,11 @@
     document.getElementById('openConfirmBtn').disabled = cart.length === 0 || isSubmitting;
   }
 
-  function openConfirmSheet() {
-    if (cart.length === 0 || isSubmitting) return;
-    renderConfirmSheet();
-    document.getElementById('confirmModal').classList.add('show');
-  }
+  function openConfirmSheet() { if (cart.length === 0 || isSubmitting) return; renderConfirmSheet(); document.getElementById('confirmModal').classList.add('show'); }
 
   function renderConfirmSheet() {
-    const listEl = document.getElementById('confirmList');
-    const actEl = document.getElementById('confirmActions');
-
-    if (cart.length === 0) {
-      closeModal('confirmModal');
-      updateBottomBar();
-      return;
-    }
+    const listEl = document.getElementById('confirmList'), actEl = document.getElementById('confirmActions');
+    if (cart.length === 0) { closeModal('confirmModal'); updateBottomBar(); return; }
 
     listEl.innerHTML = cart.map(it => {
       if (it.cat === '飲料') {
@@ -404,75 +285,40 @@
       return `<div class="preview-item">• <b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>`;
     }).join('');
 
-    const hasDrink = cart.some(it => it.cat === '飲料');
-    const hasFood = cart.some(it => it.cat === '餐點');
-
-    let btnHtml = `<button class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button>`;
-    btnHtml += `<div class="action-row">`;
+    const hasDrink = cart.some(it => it.cat === '飲料'), hasFood = cart.some(it => it.cat === '餐點');
+    let btnHtml = `<button class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button><div class="action-row">`;
     if (hasDrink) btnHtml += `<button class="btn-full btn-sec" onclick="removeCartByCat('飲料')">❌ 取消飲料</button>`;
     if (hasFood) btnHtml += `<button class="btn-full btn-sec" onclick="removeCartByCat('餐點')">❌ 取消餐點</button>`;
-    btnHtml += `<button class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button>`;
-    btnHtml += `</div>`;
-
+    btnHtml += `<button class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button></div>`;
     actEl.innerHTML = btnHtml;
   }
 
-  function removeCartByCat(cat) {
-    cart = cart.filter(it => it.cat !== cat);
-    updateBottomBar();
-    renderConfirmSheet();
-  }
-
-  function clearAllCart() {
-    cart = [];
-    updateBottomBar();
-    closeModal('confirmModal');
-  }
+  function removeCartByCat(cat) { cart = cart.filter(it => it.cat !== cat); updateBottomBar(); renderConfirmSheet(); }
+  function clearAllCart() { cart = []; updateBottomBar(); closeModal('confirmModal'); }
 
   async function submitFinalOrder() {
     if (isSubmitting || cart.length === 0) return;
     isSubmitting = true;
     const btn = document.getElementById('finalSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = '送出登記中...';
-
-    const itemsToSend = cart.map(it => Object.assign({}, it));
+    btn.disabled = true; btn.textContent = '送出登記中...';
 
     try {
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          sourceType: 'LIFF',
-          userId: userProfile.userId,
-          displayName: userProfile.displayName,
-          groupId: userProfile.groupId,
-          items: itemsToSend
-        })
+        body: JSON.stringify({ sourceType: 'LIFF', userId: userProfile.userId, displayName: userProfile.displayName, groupId: userProfile.groupId, items: cart.map(it => Object.assign({}, it)) })
       });
       const data = await res.json();
-      if (data.ok) {
-        cart = [];
-        isSubmitting = false;
-        updateBottomBar();
-        closeModal('confirmModal');
-        showToast('已登記完成！');
-        if (typeof liff !== 'undefined' && liff.isInClient()) {
-          setTimeout(() => liff.closeWindow(), 250);
-        }
+      if (data && data.ok) {
+        cart = []; isSubmitting = false; updateBottomBar(); closeModal('confirmModal'); showToast('已登記完成！');
+        if (typeof liff !== 'undefined' && liff.isInClient()) setTimeout(() => liff.closeWindow(), 200);
       } else {
-        isSubmitting = false;
-        alert(`登記失敗：${data.error || '請稍後再試'}`);
-        btn.disabled = false;
-        btn.textContent = '✅ 確認送出';
-        updateBottomBar();
+        throw new Error((data && data.error) || '登記失敗');
       }
     } catch (err) {
       isSubmitting = false;
-      alert('網路連線異常，請重試');
-      btn.disabled = false;
-      btn.textContent = '✅ 確認送出';
-      updateBottomBar();
+      alert(`登記失敗：${err.message || '請重試'}`);
+      btn.disabled = false; btn.textContent = '✅ 確認送出'; updateBottomBar();
     }
   }
 
