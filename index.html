@@ -118,7 +118,8 @@
 
   function showToast(msg) {
     const el = document.getElementById('toastMsg');
-    el.textContent = msg; el.style.display = 'block';
+    el.textContent = msg;
+    el.style.display = 'block';
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => { el.style.display = 'none'; }, 1400);
   }
@@ -126,13 +127,20 @@
   function setStatusBox(type, msg) {
     const box = document.getElementById('submitStatusBox');
     if (!box) return;
-    if (!msg) { box.className = 'status-box'; box.textContent = ''; return; }
+    if (!msg) {
+      box.className = 'status-box';
+      box.textContent = '';
+      return;
+    }
     box.className = 'status-box ' + type;
     box.textContent = msg;
   }
 
   function withTimeout_(promise, ms) {
-    return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    return Promise.race([
+      promise,
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+    ]);
   }
 
   async function initLiffFast_() {
@@ -173,7 +181,11 @@
         if (data.liffId && /^\d+-/.test(data.liffId)) LIFF_ID = data.liffId;
         if (data.gasApiUrl && data.gasApiUrl.startsWith('https://script.google.com/')) GAS_API_URL = data.gasApiUrl;
         if (!userProfile.groupId && data.defaultGroupId) userProfile.groupId = data.defaultGroupId;
-        if (Array.isArray(data.menu)) { menuData = data.menu; renderMenu(); return; }
+        if (Array.isArray(data.menu)) {
+          menuData = data.menu;
+          renderMenu();
+          return;
+        }
       }
       throw new Error('empty');
     } catch (err) {
@@ -194,8 +206,14 @@
   function renderMenu() {
     const kw = document.getElementById('searchInput').value.trim().toLowerCase();
     const listEl = document.getElementById('menuList');
-    const filtered = menuData.filter(it => (activeTab === 'ALL' || it.cat.includes(activeTab)) && (!kw || it.name.toLowerCase().includes(kw) || (it.note && it.note.toLowerCase().includes(kw))));
-    if (filtered.length === 0) { listEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:30px;">找不到符合的品項</div>'; return; }
+    const filtered = menuData.filter(it =>
+      (activeTab === 'ALL' || it.cat.includes(activeTab)) &&
+      (!kw || it.name.toLowerCase().includes(kw) || (it.note && it.note.toLowerCase().includes(kw)))
+    );
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:30px;">找不到符合的品項</div>';
+      return;
+    }
 
     listEl.innerHTML = filtered.map(it => {
       const origIdx = menuData.indexOf(it);
@@ -203,7 +221,7 @@
       const catClass = isAddon ? 'cat-addon' : (isDrink ? 'cat-drink' : 'cat-food');
       const btnClass = isAddon ? 'addon' : (isDrink ? 'drink' : '');
       const priceStr = it.price > 0 ? `$${it.price}` : (it.note || '時價');
-      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${it.cat}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
+      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${escapeHtml(it.cat)}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
     }).join('');
   }
 
@@ -215,17 +233,28 @@
         const last = cart[cart.length - 1];
         last.name = `${last.name}+${it.name}`;
         last.unitPrice = (Number(last.unitPrice) || 0) + (Number(it.price) || 0);
-        updateBottomBar(); showToast(`已併入加料：${it.name}`);
+        updateBottomBar();
+        showToast(`已併入加料：${it.name}`);
       } else {
         cart.push({ cat: '餐點', name: it.name, qty: 1, unitPrice: Number(it.price) || 0, sugar: '', ice: '', menuMsgId: it.msgId || '' });
-        updateBottomBar(); showToast(`已加入：${it.name}`);
+        updateBottomBar();
+        showToast(`已加入：${it.name}`);
       }
       return;
     }
 
     const isDrink = it.cat.includes('飲料');
     const sameBatchAddons = menuData.filter(m => m.cat.includes('加料') && (!it.msgId || m.msgId === it.msgId));
-    currentDraft = { baseItem: it, cat: isDrink ? '飲料' : '餐點', upsize: '', sugar: '', ice: '', qty: 1, selectedAddons: [], availableAddons: sameBatchAddons };
+    currentDraft = {
+      baseItem: it,
+      cat: isDrink ? '飲料' : '餐點',
+      upsize: '',
+      sugar: '',
+      ice: '',
+      qty: 1,
+      selectedAddons: [],
+      availableAddons: sameBatchAddons
+    };
     document.getElementById('specModalTitle').textContent = it.name;
     renderSpecBody();
     document.getElementById('specModal').classList.add('show');
@@ -247,19 +276,44 @@
     document.getElementById('specModalBody').innerHTML = html;
   }
 
-  function toggleDraftField(field, val) { currentDraft[field] = (currentDraft[field] === val) ? '' : val; renderSpecBody(); }
-  function toggleDraftAddon(idx) { const pos = currentDraft.selectedAddons.indexOf(idx); if (pos >= 0) currentDraft.selectedAddons.splice(pos, 1); else currentDraft.selectedAddons.push(idx); renderSpecBody(); }
-  function setDraftQty(n) { currentDraft.qty = n; renderSpecBody(); }
+  function toggleDraftField(field, val) {
+    currentDraft[field] = (currentDraft[field] === val) ? '' : val;
+    renderSpecBody();
+  }
+
+  function toggleDraftAddon(idx) {
+    const pos = currentDraft.selectedAddons.indexOf(idx);
+    if (pos >= 0) currentDraft.selectedAddons.splice(pos, 1);
+    else currentDraft.selectedAddons.push(idx);
+    renderSpecBody();
+  }
+
+  function setDraftQty(n) {
+    currentDraft.qty = n;
+    renderSpecBody();
+  }
 
   function addConfiguredItemToCart() {
-    const d = currentDraft; if (!d) return;
-    let finalName = d.baseItem.name, unitPrice = Number(d.baseItem.price) || 0, menuMsgId = d.baseItem.msgId || '';
+    const d = currentDraft;
+    if (!d) return;
+    let finalName = d.baseItem.name;
+    let unitPrice = Number(d.baseItem.price) || 0;
+    let menuMsgId = d.baseItem.msgId || '';
 
     if (d.cat === '餐點' && d.upsize) {
       const lowBase = finalName.toLowerCase();
-      const variant = menuData.find(m => !m.cat.includes('飲料') && (m.name.toLowerCase() === `${lowBase}(${d.upsize})` || m.name.toLowerCase() === `${lowBase}（${d.upsize}）` || (d.upsize === '加大' && (m.name.toLowerCase() === `${lowBase}(大)` || m.name.toLowerCase() === `${lowBase}（大）`))));
-      if (variant) { finalName = variant.name; unitPrice = Number(variant.price) || 0; menuMsgId = variant.msgId || menuMsgId; }
-      else {
+      const variant = menuData.find(m =>
+        !m.cat.includes('飲料') && (
+          m.name.toLowerCase() === `${lowBase}(${d.upsize})` ||
+          m.name.toLowerCase() === `${lowBase}（${d.upsize}）` ||
+          (d.upsize === '加大' && (m.name.toLowerCase() === `${lowBase}(大)` || m.name.toLowerCase() === `${lowBase}（大）`))
+        )
+      );
+      if (variant) {
+        finalName = variant.name;
+        unitPrice = Number(variant.price) || 0;
+        menuMsgId = variant.msgId || menuMsgId;
+      } else {
         const addonPriceItem = menuData.find(m => m.name.trim() === d.upsize);
         if (addonPriceItem) unitPrice += (Number(addonPriceItem.price) || 0);
         finalName = `${finalName}(${d.upsize})`;
@@ -268,12 +322,20 @@
 
     if (d.selectedAddons.length > 0) {
       const addonNames = [];
-      d.selectedAddons.forEach(idx => { const a = d.availableAddons[idx]; if (a) { addonNames.push(a.name); unitPrice += (Number(a.price) || 0); } });
+      d.selectedAddons.forEach(idx => {
+        const a = d.availableAddons[idx];
+        if (a) {
+          addonNames.push(a.name);
+          unitPrice += (Number(a.price) || 0);
+        }
+      });
       if (addonNames.length > 0) finalName = `${finalName}+${addonNames.join('+')}`;
     }
 
     cart.push({ cat: d.cat, name: finalName, qty: d.qty, unitPrice, sugar: d.sugar, ice: d.ice, menuMsgId });
-    closeModal('specModal'); updateBottomBar(); showToast(`已加入：${finalName}`);
+    closeModal('specModal');
+    updateBottomBar();
+    showToast(`已加入：${finalName}`);
   }
 
   function updateBottomBar() {
@@ -291,12 +353,16 @@
 
   function renderConfirmSheet() {
     const listEl = document.getElementById('confirmList'), actEl = document.getElementById('confirmActions');
-    if (cart.length === 0) { closeModal('confirmModal'); updateBottomBar(); return; }
+    if (cart.length === 0) {
+      closeModal('confirmModal');
+      updateBottomBar();
+      return;
+    }
 
     listEl.innerHTML = cart.map(it => {
       if (it.cat === '飲料') {
         const spec = [it.sugar, it.ice].filter(Boolean).join('・') || '正常';
-        return `<div class="preview-item">• <b>[飲料]</b> ${escapeHtml(it.name)}（${spec}） x ${it.qty}</div>`;
+        return `<div class="preview-item">• <b>[飲料]</b> ${escapeHtml(it.name)}（${escapeHtml(spec)}） x ${it.qty}</div>`;
       }
       return `<div class="preview-item">• <b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>`;
     }).join('');
@@ -309,76 +375,80 @@
     actEl.innerHTML = btnHtml;
   }
 
-  function removeCartByCat(cat) { cart = cart.filter(it => it.cat !== cat); updateBottomBar(); renderConfirmSheet(); }
-  function clearAllCart() { cart = []; updateBottomBar(); closeModal('confirmModal'); }
+  function removeCartByCat(cat) {
+    cart = cart.filter(it => it.cat !== cat);
+    updateBottomBar();
+    renderConfirmSheet();
+  }
+
+  function clearAllCart() {
+    cart = [];
+    updateBottomBar();
+    closeModal('confirmModal');
+  }
 
   async function submitFinalOrder() {
-  if (isSubmitting || cart.length === 0) return;
-  isSubmitting = true;
-  const btn = document.getElementById('finalSubmitBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '送出登記中...'; }
-  setStatusBox('info', '送出中...');
-
-  try {
-    const res = await fetch(GAS_API_URL, {
-      method: 'POST',
-      body: JSON.stringify({
-        sourceType: 'LIFF',
-        userId: userProfile.userId,
-        displayName: userProfile.displayName,
-        groupId: userProfile.groupId,
-        items: cart
-      })
-    });
-    const txt = await res.text();
-    const data = JSON.parse(txt);
-    if (!data.ok) throw new Error(data.error || '後端回傳失敗');
-
-    cart = [];
-    isSubmitting = false;
-    updateBottomBar();
-    setStatusBox('info', '已登記完成！');
-
-    if (typeof liff !== 'undefined' && liff.isInClient() && data.replyText) {
-      try { await liff.sendMessages([{ type: 'text', text: data.replyText }]); } catch (e) {}
+    if (isSubmitting || cart.length === 0) return;
+    isSubmitting = true;
+    const btn = document.getElementById('finalSubmitBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '送出登記中...';
     }
-    setTimeout(() => { closeModal('confirmModal'); if (typeof liff !== 'undefined' && liff.isInClient()) liff.closeWindow(); }, 250);
-  } catch (err) {
-    isSubmitting = false;
-    setStatusBox('err', '錯誤：' + (err && err.message ? err.message : String(err)));
-    if (btn) { btn.disabled = false; btn.textContent = '✅ 確認送出'; }
-    updateBottomBar();
-  }
-}
-        setStatusBox('info', '✅ 登記成功！正在傳送群組通知並關閉視窗...');
+    setStatusBox('info', '送出中...');
 
-        if (typeof liff !== 'undefined' && liff.isInClient()) {
-          if (data.replyText) {
-            try {
-              await withTimeout_(liff.sendMessages([{ type: 'text', text: data.replyText }]), 2000);
-            } catch (sendErr) {}
-          }
-          setTimeout(() => {
-            closeModal('confirmModal');
-            liff.closeWindow();
-          }, 300);
-        } else {
+    try {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceType: 'LIFF',
+          userId: userProfile.userId,
+          displayName: userProfile.displayName,
+          groupId: userProfile.groupId,
+          items: cart
+        })
+      });
+      const txt = await res.text();
+      let data;
+      try {
+        data = JSON.parse(txt);
+      } catch (e) {
+        throw new Error('後端未回傳 JSON（請確認 GAS 部署權限為「所有人」）');
+      }
+      if (!data || !data.ok) throw new Error((data && data.error) || '後端登記失敗');
+
+      cart = [];
+      isSubmitting = false;
+      updateBottomBar();
+      setStatusBox('info', '✅ 登記完成！');
+
+      if (typeof liff !== 'undefined' && liff.isInClient()) {
+        setTimeout(() => {
           closeModal('confirmModal');
-          showToast('已登記完成！');
-        }
+          liff.closeWindow();
+        }, 300);
       } else {
-        throw new Error((data && data.error) || '後端登記失敗');
+        closeModal('confirmModal');
+        showToast('已登記完成！');
       }
     } catch (err) {
       isSubmitting = false;
-      setStatusBox('err', '⚠️ ' + (err.message || '連線失敗，請重試'));
-      if (btn) { btn.disabled = false; btn.textContent = '✅ 確認送出'; }
+      setStatusBox('err', '⚠️ ' + (err && err.message ? err.message : '連線失敗，請重試'));
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '✅ 確認送出';
+      }
       updateBottomBar();
     }
   }
 
-  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-  function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('show');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
 
   initApp();
 </script>
