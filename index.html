@@ -297,10 +297,17 @@
   function clearAllCart() { cart = []; updateBottomBar(); closeModal('confirmModal'); }
 
   async function submitFinalOrder() {
-    if (isSubmitting || cart.length === 0) return;
-    isSubmitting = true;
-    const btn = document.getElementById('finalSubmitBtn');
-    btn.disabled = true; btn.textContent = '送出登記中...';
+    if (data && data.ok) {
+    cart = []; isSubmitting = false; updateBottomBar(); closeModal('confirmModal');
+    if (typeof liff !== 'undefined' && liff.isInClient() && data.replyText) {
+      try {
+        await liff.sendMessages([{ type: 'text', text: data.replyText }]);
+      } catch (e) {}
+      setTimeout(() => liff.closeWindow(), 200);
+    } else {
+      alert(data.replyText || '已登記完成！');
+    }
+  }
 
     try {
       const res = await fetch(GAS_API_URL, {
