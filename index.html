@@ -46,7 +46,7 @@
     .opt-btn.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
     .opt-btn.drink-sel { background:var(--drink); color:#fff; border-color:var(--drink); }
     .sheet-actions { display:flex; gap:8px; margin-top:16px; }
-    .btn-full { flex:1; padding:11px; border-radius:10px; border:none; font-size:14px; font-weight:700; cursor:pointer; }
+    .btn-full { flex:1; padding:12px; border-radius:10px; border:none; font-size:15px; font-weight:700; cursor:pointer; }
     .btn-sec { background:#e2e8f0; color:var(--text); }
     .btn-pri { background:var(--primary); color:#fff; }
     .btn-warn { background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
@@ -54,6 +54,9 @@
     .preview-item { font-size:14px; line-height:1.4; }
     .action-stack { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
     .action-row { display:flex; gap:8px; }
+    .status-box { font-size:13px; padding:8px 10px; border-radius:8px; margin-top:8px; display:none; line-height:1.4; word-break:break-all; }
+    .status-box.info { display:block; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; }
+    .status-box.err { display:block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
     .toast-msg { position:fixed; top:70px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:8px 16px; border-radius:999px; font-size:13px; z-index:70; display:none; }
   </style>
 </head>
@@ -82,25 +85,26 @@
 
 <div class="bottom-bar">
   <div class="cart-summary" id="cartCountText">尚未選擇品項</div>
-  <button class="btn-confirm-open" id="openConfirmBtn" disabled onclick="openConfirmSheet()">✔ 確認內容</button>
+  <button type="button" class="btn-confirm-open" id="openConfirmBtn" disabled onclick="openConfirmSheet()">✔ 確認內容</button>
 </div>
 
 <div class="modal-mask" id="specModal">
   <div class="sheet">
-    <div class="sheet-title"><span id="specModalTitle">品項設定</span><span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('specModal')">✕</span></div>
+    <div class="sheet-title"><span id="specModalTitle">品項設定</span><span style="font-size:15px;padding:4px 8px;color:#64748b;cursor:pointer;" onclick="closeModal('specModal')">✕</span></div>
     <div id="specModalBody"></div>
     <div class="sheet-actions">
-      <button class="btn-full btn-sec" onclick="closeModal('specModal')">取消</button>
-      <button class="btn-full btn-pri" onclick="addConfiguredItemToCart()">加入清單</button>
+      <button type="button" class="btn-full btn-sec" onclick="closeModal('specModal')">取消</button>
+      <button type="button" class="btn-full btn-pri" onclick="addConfiguredItemToCart()">加入清單</button>
     </div>
   </div>
 </div>
 
 <div class="modal-mask" id="confirmModal">
   <div class="sheet">
-    <div class="sheet-title"><span>訂單內容確認</span><span style="font-size:13px;color:#64748b;cursor:pointer;" onclick="closeModal('confirmModal')">✕</span></div>
+    <div class="sheet-title"><span>訂單內容確認</span><span style="font-size:15px;padding:4px 8px;color:#64748b;cursor:pointer;" onclick="closeModal('confirmModal')">✕</span></div>
     <div style="font-size:12px;color:#64748b;">請核對品項、規格與數量是否正確（登記後將顯示金額）：</div>
     <div class="preview-list" id="confirmList"></div>
+    <div id="submitStatusBox" class="status-box"></div>
     <div class="action-stack" id="confirmActions"></div>
   </div>
 </div>
@@ -119,6 +123,14 @@
     showToast._t = setTimeout(() => { el.style.display = 'none'; }, 1400);
   }
 
+  function setStatusBox(type, msg) {
+    const box = document.getElementById('submitStatusBox');
+    if (!box) return;
+    if (!msg) { box.className = 'status-box'; box.textContent = ''; return; }
+    box.className = 'status-box ' + type;
+    box.textContent = msg;
+  }
+
   function withTimeout_(promise, ms) {
     return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   }
@@ -129,13 +141,13 @@
         document.getElementById('userNameBadge').textContent = '訪客模式';
         return;
       }
-      await withTimeout_(liff.init({ liffId: LIFF_ID }), 2500);
+      await withTimeout_(liff.init({ liffId: LIFF_ID }), 3000);
       if (!liff.isLoggedIn()) {
         document.getElementById('userNameBadge').textContent = '請於 LINE 開啟';
         return;
       }
       const [profile, ctx] = await Promise.all([
-        withTimeout_(liff.getProfile(), 1800).catch(() => null),
+        withTimeout_(liff.getProfile(), 2000).catch(() => null),
         Promise.resolve(liff.getContext() || {})
       ]);
       if (profile) {
@@ -151,21 +163,21 @@
 
   async function loadMenuFast_() {
     if (!GAS_API_URL || GAS_API_URL.includes('請在此填入')) {
-      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">尚未設定 GAS_API_URL</div>';
+      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">尚未填入 GAS_API_URL</div>';
       return;
     }
     try {
       const res = await fetch(`${GAS_API_URL}?action=getMenu`);
       const data = await res.json();
       if (data && data.ok) {
-        if (data.liffId) LIFF_ID = data.liffId;
-        if (data.gasApiUrl) GAS_API_URL = data.gasApiUrl;
+        if (data.liffId && /^\d+-/.test(data.liffId)) LIFF_ID = data.liffId;
+        if (data.gasApiUrl && data.gasApiUrl.startsWith('https://script.google.com/')) GAS_API_URL = data.gasApiUrl;
         if (!userProfile.groupId && data.defaultGroupId) userProfile.groupId = data.defaultGroupId;
         if (Array.isArray(data.menu)) { menuData = data.menu; renderMenu(); return; }
       }
       throw new Error('empty');
     } catch (err) {
-      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">菜單載入失敗，請點右上重新整理</div>';
+      document.getElementById('menuList').innerHTML = '<div style="text-align:center;color:#dc2626;padding:30px;">菜單載入失敗，請重新開啟視窗</div>';
     }
   }
 
@@ -191,7 +203,7 @@
       const catClass = isAddon ? 'cat-addon' : (isDrink ? 'cat-drink' : 'cat-food');
       const btnClass = isAddon ? 'addon' : (isDrink ? 'drink' : '');
       const priceStr = it.price > 0 ? `$${it.price}` : (it.note || '時價');
-      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${it.cat}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
+      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${it.cat}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
     }).join('');
   }
 
@@ -270,7 +282,12 @@
     document.getElementById('openConfirmBtn').disabled = cart.length === 0 || isSubmitting;
   }
 
-  function openConfirmSheet() { if (cart.length === 0 || isSubmitting) return; renderConfirmSheet(); document.getElementById('confirmModal').classList.add('show'); }
+  function openConfirmSheet() {
+    if (cart.length === 0 || isSubmitting) return;
+    setStatusBox('', '');
+    renderConfirmSheet();
+    document.getElementById('confirmModal').classList.add('show');
+  }
 
   function renderConfirmSheet() {
     const listEl = document.getElementById('confirmList'), actEl = document.getElementById('confirmActions');
@@ -285,10 +302,10 @@
     }).join('');
 
     const hasDrink = cart.some(it => it.cat === '飲料'), hasFood = cart.some(it => it.cat === '餐點');
-    let btnHtml = `<button class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button><div class="action-row">`;
-    if (hasDrink) btnHtml += `<button class="btn-full btn-sec" onclick="removeCartByCat('飲料')">❌ 取消飲料</button>`;
-    if (hasFood) btnHtml += `<button class="btn-full btn-sec" onclick="removeCartByCat('餐點')">❌ 取消餐點</button>`;
-    btnHtml += `<button class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button></div>`;
+    let btnHtml = `<button type="button" class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button><div class="action-row">`;
+    if (hasDrink) btnHtml += `<button type="button" class="btn-full btn-sec" onclick="removeCartByCat('飲料')">❌ 取消飲料</button>`;
+    if (hasFood) btnHtml += `<button type="button" class="btn-full btn-sec" onclick="removeCartByCat('餐點')">❌ 取消餐點</button>`;
+    btnHtml += `<button type="button" class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button></div>`;
     actEl.innerHTML = btnHtml;
   }
 
@@ -299,39 +316,57 @@
     if (isSubmitting || cart.length === 0) return;
     isSubmitting = true;
     const btn = document.getElementById('finalSubmitBtn');
-    btn.disabled = true; btn.textContent = '送出登記中...';
+    if (btn) { btn.disabled = true; btn.textContent = '送出登記中...'; }
+    setStatusBox('info', '⏳ 正在將訂單寫入試算表，請稍候...');
 
     try {
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ sourceType: 'LIFF', userId: userProfile.userId, displayName: userProfile.displayName, groupId: userProfile.groupId, items: cart.map(it => Object.assign({}, it)) })
+        body: JSON.stringify({
+          sourceType: 'LIFF',
+          userId: userProfile.userId,
+          displayName: userProfile.displayName,
+          groupId: userProfile.groupId,
+          items: cart.map(it => Object.assign({}, it))
+        })
       });
-      const data = await res.json();
+
+      const rawText = await res.text();
+      let data = null;
+      try { data = JSON.parse(rawText); } catch (parseErr) {
+        throw new Error('後端回傳格式異常，請確認 GAS 部署權限設為「所有人」');
+      }
+
       if (data && data.ok) {
-        cart = []; isSubmitting = false; updateBottomBar(); closeModal('confirmModal'); showToast('已登記完成！');
+        cart = [];
+        isSubmitting = false;
+        updateBottomBar();
+        setStatusBox('info', '✅ 登記成功！正在傳送群組通知並關閉視窗...');
+
         if (typeof liff !== 'undefined' && liff.isInClient()) {
           if (data.replyText) {
-            try { await liff.sendMessages([{ type: 'text', text: data.replyText }]); } catch (sendErr) {}
+            try {
+              await withTimeout_(liff.sendMessages([{ type: 'text', text: data.replyText }]), 2000);
+            } catch (sendErr) {}
           }
-          setTimeout(() => liff.closeWindow(), 200);
+          setTimeout(() => {
+            closeModal('confirmModal');
+            liff.closeWindow();
+          }, 300);
         } else {
-          alert(data.replyText || '已登記完成！');
+          closeModal('confirmModal');
+          showToast('已登記完成！');
         }
       } else {
-        throw new Error((data && data.error) || '登記失敗');
+        throw new Error((data && data.error) || '後端登記失敗');
       }
     } catch (err) {
       isSubmitting = false;
-      alert(`登記失敗：${err.message || '請重試'}`);
-      btn.disabled = false; btn.textContent = '✅ 確認送出'; updateBottomBar();
+      setStatusBox('err', '⚠️ ' + (err.message || '連線失敗，請重試'));
+      if (btn) { btn.disabled = false; btn.textContent = '✅ 確認送出'; }
+      updateBottomBar();
     }
   }
 
-  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-  function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
-
-  initApp();
-</script>
-</body>
-</html>
+  function closeModal(id) { document.getElementById(id).classList.remove('show
