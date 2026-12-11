@@ -313,35 +313,43 @@
   function clearAllCart() { cart = []; updateBottomBar(); closeModal('confirmModal'); }
 
   async function submitFinalOrder() {
-    if (isSubmitting || cart.length === 0) return;
-    isSubmitting = true;
-    const btn = document.getElementById('finalSubmitBtn');
-    if (btn) { btn.disabled = true; btn.textContent = '送出登記中...'; }
-    setStatusBox('info', '⏳ 正在將訂單寫入試算表，請稍候...');
+  if (isSubmitting || cart.length === 0) return;
+  isSubmitting = true;
+  const btn = document.getElementById('finalSubmitBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '送出登記中...'; }
+  setStatusBox('info', '送出中...');
 
-    try {
-      const res = await fetch(GAS_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          sourceType: 'LIFF',
-          userId: userProfile.userId,
-          displayName: userProfile.displayName,
-          groupId: userProfile.groupId,
-          items: cart.map(it => Object.assign({}, it))
-        })
-      });
+  try {
+    const res = await fetch(GAS_API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        sourceType: 'LIFF',
+        userId: userProfile.userId,
+        displayName: userProfile.displayName,
+        groupId: userProfile.groupId,
+        items: cart
+      })
+    });
+    const txt = await res.text();
+    const data = JSON.parse(txt);
+    if (!data.ok) throw new Error(data.error || '後端回傳失敗');
 
-      const rawText = await res.text();
-      let data = null;
-      try { data = JSON.parse(rawText); } catch (parseErr) {
-        throw new Error('後端回傳格式異常，請確認 GAS 部署權限設為「所有人」');
-      }
+    cart = [];
+    isSubmitting = false;
+    updateBottomBar();
+    setStatusBox('info', '已登記完成！');
 
-      if (data && data.ok) {
-        cart = [];
-        isSubmitting = false;
-        updateBottomBar();
+    if (typeof liff !== 'undefined' && liff.isInClient() && data.replyText) {
+      try { await liff.sendMessages([{ type: 'text', text: data.replyText }]); } catch (e) {}
+    }
+    setTimeout(() => { closeModal('confirmModal'); if (typeof liff !== 'undefined' && liff.isInClient()) liff.closeWindow(); }, 250);
+  } catch (err) {
+    isSubmitting = false;
+    setStatusBox('err', '錯誤：' + (err && err.message ? err.message : String(err)));
+    if (btn) { btn.disabled = false; btn.textContent = '✅ 確認送出'; }
+    updateBottomBar();
+  }
+}
         setStatusBox('info', '✅ 登記成功！正在傳送群組通知並關閉視窗...');
 
         if (typeof liff !== 'undefined' && liff.isInClient()) {
