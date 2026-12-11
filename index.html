@@ -111,7 +111,7 @@
 
 <script>
   let LIFF_ID = '2013132710-8VX62AcC';
-  let GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYjiRIhk5oAMcJG1dDvaLzqkCv_E64fy_IhS5slO7sOO5i79xqaCBWVFzhywYbgkd8/exec';
+  let GAS_API_URL = '請在此填入你的_GAS_部署網址_/exec';
 
   let menuData = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
@@ -369,4 +369,10 @@
     }
   }
 
-  function closeModal(id) { document.getElementById(id).classList.remove('show
+  function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+  function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+  initApp();
+</script>
+</body>
+</html>
