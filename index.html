@@ -106,7 +106,6 @@
 </div>
 
 <script>
-  // 首次填入後由 GAS 指令碼屬性（LIFF_ID、GAS_API_URL）同步
   let LIFF_ID = '2013132710-8VX62AcC';
   let GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYjiRIhk5oAMcJG1dDvaLzqkCv_E64fy_IhS5slO7sOO5i79xqaCBWVFzhywYbgkd8/exec';
 
@@ -126,7 +125,7 @@
 
   async function initLiffFast_() {
     try {
-      if (typeof liff === 'undefined' || !LIFF_ID || LIFF_ID.includes('請在此填入')) {
+      if (typeof liff === 'undefined' || !LIFF_ID) {
         document.getElementById('userNameBadge').textContent = '訪客模式';
         return;
       }
@@ -297,17 +296,10 @@
   function clearAllCart() { cart = []; updateBottomBar(); closeModal('confirmModal'); }
 
   async function submitFinalOrder() {
-    if (data && data.ok) {
-    cart = []; isSubmitting = false; updateBottomBar(); closeModal('confirmModal');
-    if (typeof liff !== 'undefined' && liff.isInClient() && data.replyText) {
-      try {
-        await liff.sendMessages([{ type: 'text', text: data.replyText }]);
-      } catch (e) {}
-      setTimeout(() => liff.closeWindow(), 200);
-    } else {
-      alert(data.replyText || '已登記完成！');
-    }
-  }
+    if (isSubmitting || cart.length === 0) return;
+    isSubmitting = true;
+    const btn = document.getElementById('finalSubmitBtn');
+    btn.disabled = true; btn.textContent = '送出登記中...';
 
     try {
       const res = await fetch(GAS_API_URL, {
@@ -318,7 +310,14 @@
       const data = await res.json();
       if (data && data.ok) {
         cart = []; isSubmitting = false; updateBottomBar(); closeModal('confirmModal'); showToast('已登記完成！');
-        if (typeof liff !== 'undefined' && liff.isInClient()) setTimeout(() => liff.closeWindow(), 200);
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          if (data.replyText) {
+            try { await liff.sendMessages([{ type: 'text', text: data.replyText }]); } catch (sendErr) {}
+          }
+          setTimeout(() => liff.closeWindow(), 200);
+        } else {
+          alert(data.replyText || '已登記完成！');
+        }
       } else {
         throw new Error((data && data.error) || '登記失敗');
       }
