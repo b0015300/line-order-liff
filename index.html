@@ -41,10 +41,17 @@
     .sheet-title { font-size:17px; font-weight:700; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
     .sec-label { font-size:13px; font-weight:700; color:var(--muted); margin:12px 0 6px; }
     .opt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .two-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
     .qty-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-    .opt-btn { padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:#f8fafc; font-size:14px; font-weight:600; color:var(--text); text-align:center; cursor:pointer; }
+    .opt-btn { padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:#f8fafc; font-size:14px; font-weight:600; color:var(--text); text-align:center; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .opt-btn.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
     .opt-btn.drink-sel { background:var(--drink); color:#fff; border-color:var(--drink); }
+    .proxy-box { margin-top:8px; padding:10px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; }
+    .proxy-input { width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; outline:none; background:#fff; }
+    .proxy-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .proxy-chip { padding:4px 10px; border-radius:999px; border:1px solid #cbd5e1; background:#fff; font-size:12px; color:var(--text); cursor:pointer; }
+    .proxy-chip.active { background:#0f766e; color:#fff; border-color:#0f766e; }
+    .proxy-check { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer; }
     .sheet-actions { display:flex; gap:8px; margin-top:16px; }
     .btn-full { flex:1; padding:12px; border-radius:10px; border:none; font-size:15px; font-weight:700; cursor:pointer; }
     .btn-sec { background:#e2e8f0; color:var(--text); }
@@ -52,6 +59,7 @@
     .btn-warn { background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
     .preview-list { border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:10px 0; margin:10px 0; display:flex; flex-direction:column; gap:8px; }
     .preview-item { font-size:14px; line-height:1.4; }
+    .proxy-tag { display:inline-block; font-size:11px; background:#fef3c7; color:#b45309; padding:1px 6px; border-radius:4px; font-weight:700; margin-right:4px; }
     .action-stack { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
     .action-row { display:flex; gap:8px; }
     .status-box { font-size:13px; padding:8px 10px; border-radius:8px; margin-top:8px; display:none; line-height:1.4; word-break:break-all; }
@@ -113,7 +121,7 @@
   let LIFF_ID = '2013132710-8VX62AcC';
   let GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzYjiRIhk5oAMcJG1dDvaLzqkCv_E64fy_IhS5slO7sOO5i79xqaCBWVFzhywYbgkd8/exec';
 
-  let menuData = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
+  let menuData = [], recentNames = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
 
   function showToast(msg) {
@@ -181,6 +189,7 @@
         if (data.liffId && /^\d+-/.test(data.liffId)) LIFF_ID = data.liffId;
         if (data.gasApiUrl && data.gasApiUrl.startsWith('https://script.google.com/')) GAS_API_URL = data.gasApiUrl;
         if (!userProfile.groupId && data.defaultGroupId) userProfile.groupId = data.defaultGroupId;
+        if (Array.isArray(data.recentNames)) recentNames = data.recentNames;
         if (Array.isArray(data.menu)) {
           menuData = data.menu;
           renderMenu();
@@ -236,7 +245,7 @@
         updateBottomBar();
         showToast(`已併入加料：${it.name}`);
       } else {
-        cart.push({ cat: '餐點', name: it.name, qty: 1, unitPrice: Number(it.price) || 0, sugar: '', ice: '', menuMsgId: it.msgId || '' });
+        cart.push({ cat: '餐點', name: it.name, qty: 1, unitPrice: Number(it.price) || 0, sugar: '', ice: '', menuMsgId: it.msgId || '', proxyName: '', payBySelf: false });
         updateBottomBar();
         showToast(`已加入：${it.name}`);
       }
@@ -248,6 +257,9 @@
     currentDraft = {
       baseItem: it,
       cat: isDrink ? '飲料' : '餐點',
+      forMode: 'self',
+      proxyName: '',
+      payBySelf: false,
       upsize: '',
       sugar: '',
       ice: '',
@@ -262,7 +274,21 @@
 
   function renderSpecBody() {
     const d = currentDraft, isDrink = d.cat === '飲料', selClass = isDrink ? 'drink-sel' : 'selected';
-    let html = '';
+    let html = `<div class="sec-label">點餐對象</div><div class="two-grid">`;
+    html += `<div class="opt-btn ${d.forMode === 'self' ? selClass : ''}" onclick="setForMode('self')">🙋 本人 (${escapeHtml(userProfile.displayName)})</div>`;
+    html += `<div class="opt-btn ${d.forMode === 'proxy' ? selClass : ''}" onclick="setForMode('proxy')">👥 代點他人</div></div>`;
+
+    if (d.forMode === 'proxy') {
+      const chipNames = recentNames.filter(n => n !== userProfile.displayName);
+      html += `<div class="proxy-box">`;
+      html += `<input type="text" id="proxyNameInput" class="proxy-input" placeholder="輸入對方姓名（如：小明、訪客-王先生）" value="${escapeHtml(d.proxyName)}" oninput="onProxyNameInput(this.value)" />`;
+      if (chipNames.length > 0) {
+        html += `<div class="proxy-chips">` + chipNames.map(n => `<span class="proxy-chip ${d.proxyName === n ? 'active' : ''}" onclick="pickProxyName('${escapeAttr(n)}')">${escapeHtml(n)}</span>`).join('') + `</div>`;
+      }
+      html += `<label class="proxy-check"><input type="checkbox" ${d.payBySelf ? 'checked' : ''} onchange="toggleDraftPayBySelf(this.checked)" /> 費用算在我帳上（由我統一付款）</label>`;
+      html += `</div>`;
+    }
+
     if (isDrink) {
       html += `<div class="sec-label">甜度</div><div class="opt-grid">` + ['無糖','微糖','半糖','少糖','正常糖'].map(s => `<div class="opt-btn ${d.sugar === s ? selClass : ''}" onclick="toggleDraftField('sugar','${s}')">${s}</div>`).join('') + `</div>`;
       html += `<div class="sec-label">冰塊 / 溫度</div><div class="opt-grid">` + ['熱','溫','去冰','微冰','半冰','少冰','正常冰'].map(i => `<div class="opt-btn ${d.ice === i ? selClass : ''}" onclick="toggleDraftField('ice','${i}')">${i}</div>`).join('') + `</div>`;
@@ -274,6 +300,25 @@
     }
     html += `<div class="sec-label">數量選擇（1～10）</div><div class="qty-grid">` + [1,2,3,4,5,6,7,8,9,10].map(n => `<div class="opt-btn ${d.qty === n ? selClass : ''}" onclick="setDraftQty(${n})">${n}</div>`).join('') + `</div>`;
     document.getElementById('specModalBody').innerHTML = html;
+  }
+
+  function setForMode(mode) {
+    currentDraft.forMode = mode;
+    if (mode === 'self') { currentDraft.proxyName = ''; currentDraft.payBySelf = false; }
+    renderSpecBody();
+  }
+
+  function onProxyNameInput(val) {
+    currentDraft.proxyName = val;
+  }
+
+  function pickProxyName(name) {
+    currentDraft.proxyName = name;
+    renderSpecBody();
+  }
+
+  function toggleDraftPayBySelf(checked) {
+    currentDraft.payBySelf = checked;
   }
 
   function toggleDraftField(field, val) {
@@ -296,6 +341,19 @@
   function addConfiguredItemToCart() {
     const d = currentDraft;
     if (!d) return;
+
+    let proxyName = '';
+    if (d.forMode === 'proxy') {
+      proxyName = String(d.proxyName || '').trim();
+      if (!proxyName) {
+        showToast('請輸入被代點人姓名');
+        const inp = document.getElementById('proxyNameInput');
+        if (inp) inp.focus();
+        return;
+      }
+      if (proxyName === userProfile.displayName) proxyName = '';
+    }
+
     let finalName = d.baseItem.name;
     let unitPrice = Number(d.baseItem.price) || 0;
     let menuMsgId = d.baseItem.msgId || '';
@@ -332,10 +390,20 @@
       if (addonNames.length > 0) finalName = `${finalName}+${addonNames.join('+')}`;
     }
 
-    cart.push({ cat: d.cat, name: finalName, qty: d.qty, unitPrice, sugar: d.sugar, ice: d.ice, menuMsgId });
+    cart.push({
+      cat: d.cat,
+      name: finalName,
+      qty: d.qty,
+      unitPrice,
+      sugar: d.sugar,
+      ice: d.ice,
+      menuMsgId,
+      proxyName,
+      payBySelf: proxyName ? Boolean(d.payBySelf) : false
+    });
     closeModal('specModal');
     updateBottomBar();
-    showToast(`已加入：${finalName}`);
+    showToast(proxyName ? `已代點【${proxyName}】：${finalName}` : `已加入：${finalName}`);
   }
 
   function updateBottomBar() {
@@ -360,11 +428,14 @@
     }
 
     listEl.innerHTML = cart.map(it => {
+      const proxyBadge = it.proxyName
+        ? `<span class="proxy-tag">${it.payBySelf ? `給:${escapeHtml(it.proxyName)}｜我付` : `代點:${escapeHtml(it.proxyName)}`}</span>`
+        : '';
       if (it.cat === '飲料') {
         const spec = [it.sugar, it.ice].filter(Boolean).join('・') || '正常';
-        return `<div class="preview-item">• <b>[飲料]</b> ${escapeHtml(it.name)}（${escapeHtml(spec)}） x ${it.qty}</div>`;
+        return `<div class="preview-item">• ${proxyBadge}<b>[飲料]</b> ${escapeHtml(it.name)}（${escapeHtml(spec)}） x ${it.qty}</div>`;
       }
-      return `<div class="preview-item">• <b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>`;
+      return `<div class="preview-item">• ${proxyBadge}<b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>`;
     }).join('');
 
     const hasDrink = cart.some(it => it.cat === '飲料'), hasFood = cart.some(it => it.cat === '餐點');
@@ -448,6 +519,10 @@
 
   function escapeHtml(str) {
     return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function escapeAttr(str) {
+    return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   }
 
   initApp();
