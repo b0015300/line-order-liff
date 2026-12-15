@@ -471,12 +471,7 @@
       return `<div class="preview-item"><div>• ${proxyBadge}<b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>${delBtn}</div>`;
     }).join('');
 
-    const hasDrink = cart.some(it => it.cat === '飲料'), hasFood = cart.some(it => it.cat === '餐點');
-    let btnHtml = `<button type="button" class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button><div class="action-row">`;
-    if (hasDrink) btnHtml += `<button type="button" class="btn-full btn-sec" onclick="removeCartByCat('飲料')">❌ 取消飲料</button>`;
-    if (hasFood) btnHtml += `<button type="button" class="btn-full btn-sec" onclick="removeCartByCat('餐點')">❌ 取消餐點</button>`;
-    btnHtml += `<button type="button" class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button></div>`;
-    actEl.innerHTML = btnHtml;
+    actEl.innerHTML = `<button type="button" class="btn-full btn-pri" id="finalSubmitBtn" onclick="submitFinalOrder()">✅ 確認送出</button><button type="button" class="btn-full btn-warn" onclick="clearAllCart()">訂單取消</button>`;
   }
 
   function pickGuestName(name) {
@@ -486,12 +481,6 @@
 
   function removeCartItem(idx) {
     cart.splice(idx, 1);
-    updateBottomBar();
-    renderConfirmSheet();
-  }
-
-  function removeCartByCat(cat) {
-    cart = cart.filter(it => it.cat !== cat);
     updateBottomBar();
     renderConfirmSheet();
   }
