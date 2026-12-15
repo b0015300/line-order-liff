@@ -488,17 +488,31 @@
       }
       if (!data || !data.ok) throw new Error((data && data.error) || '後端登記失敗');
 
-      if (!data.pushed && data.replyText && typeof liff !== 'undefined' && liff.isInClient()) {
-        try {
-          await liff.sendMessages([{ type: 'text', text: data.replyText }]);
-        } catch (sendErr) {
-          console.warn('liff.sendMessages fallback failed:', sendErr);
+      let fallbackWarn = '';
+      if (!data.pushed && data.replyText) {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          try {
+            await liff.sendMessages([{ type: 'text', text: data.replyText }]);
+          } catch (sendErr) {
+            console.warn('liff.sendMessages fallback failed:', sendErr);
+            fallbackWarn = `推播失敗（${data.pushError || 'LIFF 傳訊未授權 chat_message.write'}）`;
+          }
+        } else {
+          fallbackWarn = `已寫入但未推播（${data.pushError || '非 LINE 內建視窗'}）`;
         }
       }
 
       cart = [];
       isSubmitting = false;
       updateBottomBar();
+      if (fallbackWarn) {
+        setStatusBox('err', '⚠️ ' + fallbackWarn);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '✅ 確認送出';
+        }
+        return;
+      }
       setStatusBox('info', '✅ 登記完成！');
 
       if (typeof liff !== 'undefined' && liff.isInClient()) {
