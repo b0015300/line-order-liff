@@ -32,7 +32,8 @@
     .btn-pick.drink { background:var(--drink); }
     .btn-pick.addon { background:var(--addon); }
     .bottom-bar { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--border); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; z-index:30; box-shadow:0 -2px 10px rgba(0,0,0,0.05); }
-    .cart-summary { font-size:14px; font-weight:700; }
+    .cart-summary { flex:1; font-size:14px; font-weight:700; padding:6px 10px 6px 0; user-select:none; }
+    .cart-summary.has-items { cursor:pointer; color:var(--primary); }
     .btn-confirm-open { background:var(--primary); color:#fff; border:none; border-radius:10px; padding:10px 18px; font-size:14px; font-weight:700; cursor:pointer; }
     .btn-confirm-open:disabled { background:#cbd5e1; cursor:not-allowed; }
     .modal-mask { position:fixed; inset:0; background:rgba(15,23,42,0.55); display:none; align-items:flex-end; z-index:50; }
@@ -42,7 +43,7 @@
     .sec-label { font-size:13px; font-weight:700; color:var(--muted); margin:12px 0 6px; }
     .opt-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
     .two-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
-    .qty-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+    .qty-select { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; font-size:15px; font-weight:700; color:var(--text); outline:none; }
     .opt-btn { padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:#f8fafc; font-size:14px; font-weight:600; color:var(--text); text-align:center; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .opt-btn.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
     .opt-btn.drink-sel { background:var(--drink); color:#fff; border-color:var(--drink); }
@@ -58,7 +59,8 @@
     .btn-pri { background:var(--primary); color:#fff; }
     .btn-warn { background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
     .preview-list { border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:10px 0; margin:10px 0; display:flex; flex-direction:column; gap:8px; }
-    .preview-item { font-size:14px; line-height:1.4; }
+    .preview-item { font-size:14px; line-height:1.4; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .btn-item-del { flex-shrink:0; border:1px solid #fecaca; background:#fef2f2; color:var(--danger); border-radius:6px; padding:4px 8px; font-size:12px; font-weight:700; cursor:pointer; }
     .proxy-tag { display:inline-block; font-size:11px; background:#fef3c7; color:#b45309; padding:1px 6px; border-radius:4px; font-weight:700; margin-right:4px; }
     .action-stack { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
     .action-row { display:flex; gap:8px; }
@@ -92,7 +94,7 @@
 </div>
 
 <div class="bottom-bar">
-  <div class="cart-summary" id="cartCountText">尚未選擇品項</div>
+  <div class="cart-summary" id="cartCountText" onclick="if(cart.length>0) openConfirmSheet()">尚未選擇品項</div>
   <button type="button" class="btn-confirm-open" id="openConfirmBtn" disabled onclick="openConfirmSheet()">✔ 確認內容</button>
 </div>
 
@@ -312,7 +314,11 @@
     if (d.availableAddons.length > 0) {
       html += `<div class="sec-label">同份菜單加料（可複選，直接併入本筆）</div><div class="opt-grid">` + d.availableAddons.map((a, idx) => `<div class="opt-btn ${d.selectedAddons.includes(idx) ? selClass : ''}" onclick="toggleDraftAddon(${idx})">${escapeHtml(a.name)}</div>`).join('') + `</div>`;
     }
-    html += `<div class="sec-label">數量選擇（1～10）</div><div class="qty-grid">` + [1,2,3,4,5,6,7,8,9,10].map(n => `<div class="opt-btn ${d.qty === n ? selClass : ''}" onclick="setDraftQty(${n})">${n}</div>`).join('') + `</div>`;
+    let qtyOptions = '';
+    for (let n = 1; n <= 30; n++) {
+      qtyOptions += `<option value="${n}" ${d.qty === n ? 'selected' : ''}>${n}</option>`;
+    }
+    html += `<div class="sec-label">數量選擇（1～30）</div><select id="qtySelect" class="qty-select" onchange="setDraftQty(Number(this.value))">${qtyOptions}</select>`;
     document.getElementById('specModalBody').innerHTML = html;
   }
 
@@ -348,8 +354,7 @@
   }
 
   function setDraftQty(n) {
-    currentDraft.qty = n;
-    renderSpecBody();
+    currentDraft.qty = Math.min(30, Math.max(1, Number(n) || 1));
   }
 
   function addConfiguredItemToCart() {
@@ -422,7 +427,9 @@
 
   function updateBottomBar() {
     const totalQty = cart.reduce((s, it) => s + it.qty, 0);
-    document.getElementById('cartCountText').textContent = totalQty > 0 ? `已選 ${cart.length} 項（共 ${totalQty} 份/杯）` : '尚未選擇品項';
+    const summaryEl = document.getElementById('cartCountText');
+    summaryEl.textContent = totalQty > 0 ? `已選 ${cart.length} 項（共 ${totalQty} 份/杯）▸ 點擊明細` : '尚未選擇品項';
+    summaryEl.classList.toggle('has-items', totalQty > 0);
     document.getElementById('openConfirmBtn').disabled = cart.length === 0 || isSubmitting;
   }
 
@@ -452,15 +459,16 @@
       </div>`;
     }
 
-    listEl.innerHTML = guestHtml + cart.map(it => {
+    listEl.innerHTML = guestHtml + cart.map((it, idx) => {
       const proxyBadge = it.proxyName
         ? `<span class="proxy-tag">${it.payBySelf ? `給:${escapeHtml(it.proxyName)}｜我付` : `代點:${escapeHtml(it.proxyName)}`}</span>`
         : '';
+      const delBtn = `<button type="button" class="btn-item-del" onclick="removeCartItem(${idx})">✕ 取消</button>`;
       if (it.cat === '飲料') {
         const spec = [it.sugar, it.ice].filter(Boolean).join('・') || '正常';
-        return `<div class="preview-item">• ${proxyBadge}<b>[飲料]</b> ${escapeHtml(it.name)}（${escapeHtml(spec)}） x ${it.qty}</div>`;
+        return `<div class="preview-item"><div>• ${proxyBadge}<b>[飲料]</b> ${escapeHtml(it.name)}（${escapeHtml(spec)}） x ${it.qty}</div>${delBtn}</div>`;
       }
-      return `<div class="preview-item">• ${proxyBadge}<b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>`;
+      return `<div class="preview-item"><div>• ${proxyBadge}<b>[餐點]</b> ${escapeHtml(it.name)} x ${it.qty}</div>${delBtn}</div>`;
     }).join('');
 
     const hasDrink = cart.some(it => it.cat === '飲料'), hasFood = cart.some(it => it.cat === '餐點');
@@ -474,6 +482,12 @@
   function pickGuestName(name) {
     const el = document.getElementById('guestNameInput');
     if (el) el.value = name;
+  }
+
+  function removeCartItem(idx) {
+    cart.splice(idx, 1);
+    updateBottomBar();
+    renderConfirmSheet();
   }
 
   function removeCartByCat(cat) {
