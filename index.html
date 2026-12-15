@@ -124,6 +124,15 @@
   let menuData = [], recentNames = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
 
+  function copyLastOrderText() {
+    if (!window._lastOrderReplyText) return;
+    navigator.clipboard.writeText(window._lastOrderReplyText).then(() => {
+      showToast('已複製明細，請至 LINE 群組貼上！');
+    }).catch(() => {
+      showToast('複製失敗，請手動選取文字');
+    });
+  }
+
   function showToast(msg) {
     const el = document.getElementById('toastMsg');
     el.textContent = msg;
@@ -159,7 +168,12 @@
       }
       await withTimeout_(liff.init({ liffId: LIFF_ID }), 3000);
       if (!liff.isLoggedIn()) {
-        document.getElementById('userNameBadge').textContent = '請於 LINE 開啟';
+        const savedGuest = (localStorage.getItem('liff_guest_name') || '').trim();
+        if (savedGuest) userProfile.displayName = savedGuest;
+        const badge = document.getElementById('userNameBadge');
+        badge.textContent = savedGuest ? `${savedGuest}（點此登入）` : '點此登入 LINE';
+        badge.style.cursor = 'pointer';
+        badge.onclick = () => liff.login();
         return;
       }
       const [profile, ctx] = await Promise.all([
@@ -427,7 +441,18 @@
       return;
     }
 
-    listEl.innerHTML = cart.map(it => {
+    let guestHtml = '';
+    if (userProfile.userId === 'UNKNOWN') {
+      const savedGuest = (localStorage.getItem('liff_guest_name') || '').trim();
+      const pills = recentNames.slice(0, 8).map(n => `<span class="chip" style="padding:4px 9px;font-size:12px;" onclick="pickGuestName('${escapeAttr(n)}')">${escapeHtml(n)}</span>`).join('');
+      guestHtml = `<div style="margin-bottom:8px;padding:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+        <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">👤 您的姓名（電腦版未登入 LINE 請填寫）</div>
+        <input type="text" id="guestNameInput" class="proxy-input" style="width:100%;" placeholder="請輸入姓名，例如：王小明" value="${escapeAttr(savedGuest)}" />
+        ${pills ? `<div class="chip-row" style="margin-top:6px;">${pills}</div>` : ''}
+      </div>`;
+    }
+
+    listEl.innerHTML = guestHtml + cart.map(it => {
       const proxyBadge = it.proxyName
         ? `<span class="proxy-tag">${it.payBySelf ? `給:${escapeHtml(it.proxyName)}｜我付` : `代點:${escapeHtml(it.proxyName)}`}</span>`
         : '';
@@ -446,6 +471,11 @@
     actEl.innerHTML = btnHtml;
   }
 
+  function pickGuestName(name) {
+    const el = document.getElementById('guestNameInput');
+    if (el) el.value = name;
+  }
+
   function removeCartByCat(cat) {
     cart = cart.filter(it => it.cat !== cat);
     updateBottomBar();
@@ -460,6 +490,18 @@
 
   async function submitFinalOrder() {
     if (isSubmitting || cart.length === 0) return;
+    if (userProfile.userId === 'UNKNOWN') {
+      const guestInput = document.getElementById('guestNameInput');
+      const guestName = guestInput ? guestInput.value.trim() : '';
+      if (!guestName) {
+        setStatusBox('err', '⚠️ 請先輸入您的姓名（或點右上角登入 LINE）');
+        if (guestInput) guestInput.focus();
+        return;
+      }
+      userProfile.displayName = guestName;
+      localStorage.setItem('liff_guest_name', guestName);
+      document.getElementById('userNameBadge').textContent = `${guestName}（點此登入）`;
+    }
     isSubmitting = true;
     const btn = document.getElementById('finalSubmitBtn');
     if (btn) {
@@ -495,10 +537,10 @@
             await liff.sendMessages([{ type: 'text', text: data.replyText }]);
           } catch (sendErr) {
             console.warn('liff.sendMessages fallback failed:', sendErr);
-            fallbackWarn = `推播失敗（${data.pushError || 'LIFF 傳訊未授權 chat_message.write'}）`;
+            fallbackWarn = `已寫入試算表！因無法自動推播（${data.pushError || 'LIFF 未授權'}），請複製明細貼到群組`;
           }
         } else {
-          fallbackWarn = `已寫入但未推播（${data.pushError || '非 LINE 內建視窗'}）`;
+          fallbackWarn = `已寫入試算表！因機器人推播額度已滿，電腦版無法自動發訊息到群組，可點擊下方複製明細貼上`;
         }
       }
 
@@ -506,11 +548,11 @@
       isSubmitting = false;
       updateBottomBar();
       if (fallbackWarn) {
-        setStatusBox('err', '⚠️ ' + fallbackWarn);
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = '✅ 確認送出';
-        }
+        window._lastOrderReplyText = data.replyText || '';
+        setStatusBox('info', '✅ ' + fallbackWarn);
+        document.getElementById('confirmActions').innerHTML = `
+          <button type="button" class="btn-full btn-pri" onclick="copyLastOrderText()">📋 複製登記明細</button>
+          <button type="button" class="btn-full btn-sec" onclick="closeModal('confirmModal')">關閉視窗</button>`;
         return;
       }
       setStatusBox('info', '✅ 登記完成！');
