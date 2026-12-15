@@ -488,6 +488,14 @@
       }
       if (!data || !data.ok) throw new Error((data && data.error) || '後端登記失敗');
 
+      if (!data.pushed && data.replyText && typeof liff !== 'undefined' && liff.isInClient()) {
+        try {
+          await liff.sendMessages([{ type: 'text', text: data.replyText }]);
+        } catch (sendErr) {
+          console.warn('liff.sendMessages fallback failed:', sendErr);
+        }
+      }
+
       cart = [];
       isSubmitting = false;
       updateBottomBar();
