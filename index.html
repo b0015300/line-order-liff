@@ -123,7 +123,8 @@
   let LIFF_ID = '2013132710-8VX62AcC';
   let GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwaq9NZj4b088umfJelGQ4SDz1moUtK2_duPcRNDu4l6OEDTubYUL5Fv_07U-hGmtyG/exec';
 
-  let menuData = [], recentNames = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false;
+  let menuData = [], recentNames = [], activeTab = 'ALL', cart = [], currentDraft = null, isSubmitting = false, cartRequestId = '';
+  function refreshCartRequestId_() { cartRequestId = 'REQ_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
   let userProfile = { userId: 'UNKNOWN', displayName: '群組成員', groupId: '' };
 
   function copyLastOrderText() {
@@ -420,6 +421,7 @@
       proxyName,
       payBySelf: proxyName ? Boolean(d.payBySelf) : false
     });
+    refreshCartRequestId_();
     closeModal('specModal');
     updateBottomBar();
     showToast(proxyName ? `已代點【${proxyName}】：${finalName}` : `已加入：${finalName}`);
@@ -481,12 +483,14 @@
 
   function removeCartItem(idx) {
     cart.splice(idx, 1);
+    refreshCartRequestId_();
     updateBottomBar();
     renderConfirmSheet();
   }
 
   function clearAllCart() {
     cart = [];
+    cartRequestId = '';
     updateBottomBar();
     closeModal('confirmModal');
   }
@@ -514,10 +518,12 @@
     setStatusBox('info', '送出中...');
 
     try {
+      if (!cartRequestId) refreshCartRequestId_();
       const res = await fetch(GAS_API_URL, {
         method: 'POST',
         body: JSON.stringify({
           sourceType: 'LIFF',
+          clientOrderId: cartRequestId,
           userId: userProfile.userId,
           displayName: userProfile.displayName,
           groupId: userProfile.groupId,
@@ -532,6 +538,15 @@
         throw new Error('後端未回傳 JSON（請確認 GAS 部署權限為「所有人」）');
       }
       if (!data || !data.ok) throw new Error((data && data.error) || '後端登記失敗');
+      if (data.duplicateBlocked) {
+        cart = [];
+        cartRequestId = '';
+        isSubmitting = false;
+        updateBottomBar();
+        setStatusBox('info', '✅ 剛才已登記過相同餐點，本次未重複寫入！');
+        setTimeout(() => { closeModal('confirmModal'); if (typeof liff !== 'undefined' && liff.isInClient()) liff.closeWindow(); }, 800);
+        return;
+      }
 
       let fallbackWarn = '';
       if (!data.pushed && data.replyText) {
