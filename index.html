@@ -229,6 +229,11 @@
     renderMenu();
   }
 
+  function splitMenuVariant_(name) {
+    const m = String(name || '').trim().match(/^(.+?)\s*[（(]([^()（）]+)[）)]$/);
+    return m ? { base: m[1].trim(), variant: m[2].trim() } : { base: String(name || '').trim(), variant: '' };
+  }
+
   function renderMenu() {
     const kw = document.getElementById('searchInput').value.trim().toLowerCase();
     const listEl = document.getElementById('menuList');
@@ -241,19 +246,50 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map(it => {
+    const groups = [], groupMap = {};
+    filtered.forEach(it => {
       const origIdx = menuData.indexOf(it);
-      const isDrink = it.cat.includes('飲料'), isAddon = it.cat.includes('加料');
+      if (it.cat.includes('加料')) {
+        groups.push({ isGroup: false, cat: it.cat, base: it.name, items: [{ item: it, origIdx, label: '' }] });
+        return;
+      }
+      const sp = splitMenuVariant_(it.name);
+      const gKey = `${it.cat}|${sp.base}`;
+      if (!groupMap[gKey]) {
+        groupMap[gKey] = { isGroup: true, cat: it.cat, base: sp.base, items: [] };
+        groups.push(groupMap[gKey]);
+      }
+      groupMap[gKey].items.push({ item: it, origIdx, label: sp.variant });
+    });
+
+    listEl.innerHTML = groups.map(g => {
+      const first = g.items[0].item;
+      const isDrink = g.cat.includes('飲料'), isAddon = g.cat.includes('加料');
       const catClass = isAddon ? 'cat-addon' : (isDrink ? 'cat-drink' : 'cat-food');
       const btnClass = isAddon ? 'addon' : (isDrink ? 'drink' : '');
-      const priceStr = it.price > 0 ? `$${it.price}` : (it.note || '時價');
-      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${escapeHtml(it.cat)}</span><div class="item-name">${escapeHtml(it.name)}</div>${it.note ? `<div class="item-note">${escapeHtml(it.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openSpecSheet(${origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
+
+      if (g.items.length === 1) {
+        const priceStr = first.price > 0 ? `$${first.price}` : (first.note || '時價');
+        return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${escapeHtml(g.cat)}</span><div class="item-name">${escapeHtml(first.name)}</div>${first.note ? `<div class="item-note">${escapeHtml(first.note)}</div>` : ''}</div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openSpecSheet(${g.items[0].origIdx})">${isAddon ? '+加料' : '選擇'}</button></div></div>`;
+      }
+
+      const prices = g.items.map(x => Number(x.item.price) || 0).filter(p => p > 0);
+      const minP = prices.length ? Math.min(...prices) : 0, maxP = prices.length ? Math.max(...prices) : 0;
+      const priceStr = minP > 0 ? (minP === maxP ? `$${minP}` : `$${minP}～$${maxP}`) : '時價';
+      const variantLabels = g.items.map(x => x.label || '標準').join(' / ');
+      const idxList = g.items.map(x => x.origIdx).join(',');
+      return `<div class="item-card"><div class="item-info"><span class="item-cat ${catClass}">${escapeHtml(g.cat)}</span><div class="item-name">${escapeHtml(g.base)}</div><div class="item-note">可選：${escapeHtml(variantLabels)}</div></div><div class="item-right"><span class="item-price">${priceStr}</span><button type="button" class="btn-pick ${btnClass}" onclick="openGroupSpecSheet([${idxList}])">選擇</button></div></div>`;
     }).join('');
   }
 
   function openSpecSheet(menuIdx) {
-    const it = menuData[menuIdx];
-    if (!it) return;
+    openGroupSpecSheet([menuIdx]);
+  }
+
+  function openGroupSpecSheet(indices) {
+    const valid = (Array.isArray(indices) ? indices : []).map(i => menuData[i]).filter(Boolean);
+    if (valid.length === 0) return;
+    const it = valid[0];
     if (it.cat.includes('加料')) {
       if (cart.length > 0) {
         const last = cart[cart.length - 1];
@@ -271,8 +307,11 @@
 
     const isDrink = it.cat.includes('飲料');
     const sameBatchAddons = menuData.filter(m => m.cat.includes('加料') && (!it.msgId || m.msgId === it.msgId));
+    const variants = valid.map(v => ({ item: v, label: splitMenuVariant_(v.name).variant || '標準' }));
     currentDraft = {
       baseItem: it,
+      variants,
+      selectedVariantIdx: 0,
       cat: isDrink ? '飲料' : '餐點',
       forMode: 'self',
       proxyName: '',
@@ -284,7 +323,7 @@
       selectedAddons: [],
       availableAddons: sameBatchAddons
     };
-    document.getElementById('specModalTitle').textContent = it.name;
+    document.getElementById('specModalTitle').textContent = variants.length > 1 ? splitMenuVariant_(it.name).base : it.name;
     renderSpecBody();
     document.getElementById('specModal').classList.add('show');
   }
@@ -306,10 +345,15 @@
       html += `</div>`;
     }
 
+    if (d.variants && d.variants.length > 1) {
+      const gridCls = d.variants.length === 2 ? 'two-grid' : 'opt-grid';
+      html += `<div class="sec-label">規格 / 份量選擇</div><div class="${gridCls}">` + d.variants.map((v, idx) => `<div class="opt-btn ${d.selectedVariantIdx === idx ? selClass : ''}" onclick="selectDraftVariant(${idx})">${escapeHtml(v.label)} ($${v.item.price})</div>`).join('') + `</div>`;
+    }
+
     if (isDrink) {
       html += `<div class="sec-label">甜度</div><div class="opt-grid">` + ['無糖','微糖','半糖','少糖','正常糖'].map(s => `<div class="opt-btn ${d.sugar === s ? selClass : ''}" onclick="toggleDraftField('sugar','${s}')">${s}</div>`).join('') + `</div>`;
       html += `<div class="sec-label">冰塊 / 溫度</div><div class="opt-grid">` + ['熱','溫','去冰','微冰','半冰','少冰','正常冰'].map(i => `<div class="opt-btn ${d.ice === i ? selClass : ''}" onclick="toggleDraftField('ice','${i}')">${i}</div>`).join('') + `</div>`;
-    } else {
+    } else if (!d.variants || d.variants.length <= 1) {
       html += `<div class="sec-label">份量調整（同份量，未選則為正常）</div><div class="opt-grid">` + ['加大','加飯','加麵'].map(u => `<div class="opt-btn ${d.upsize === u ? selClass : ''}" onclick="toggleDraftField('upsize','${u}')">${u}</div>`).join('') + `</div>`;
     }
     if (d.availableAddons.length > 0) {
@@ -321,6 +365,13 @@
     }
     html += `<div class="sec-label">數量選擇（1～30）</div><select id="qtySelect" class="qty-select" onchange="setDraftQty(Number(this.value))">${qtyOptions}</select>`;
     document.getElementById('specModalBody').innerHTML = html;
+  }
+
+  function selectDraftVariant(idx) {
+    if (!currentDraft || !currentDraft.variants || !currentDraft.variants[idx]) return;
+    currentDraft.selectedVariantIdx = idx;
+    currentDraft.baseItem = currentDraft.variants[idx].item;
+    renderSpecBody();
   }
 
   function setForMode(mode) {
