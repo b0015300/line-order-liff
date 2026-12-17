@@ -357,7 +357,10 @@
       html += `<div class="sec-label">份量調整（同份量，未選則為正常）</div><div class="opt-grid">` + ['加大','加飯','加麵'].map(u => `<div class="opt-btn ${d.upsize === u ? selClass : ''}" onclick="toggleDraftField('upsize','${u}')">${u}</div>`).join('') + `</div>`;
     }
     if (d.availableAddons.length > 0) {
-      html += `<div class="sec-label">同份菜單加料（可複選，直接併入本筆）</div><div class="opt-grid">` + d.availableAddons.map((a, idx) => `<div class="opt-btn ${d.selectedAddons.includes(idx) ? selClass : ''}" onclick="toggleDraftAddon(${idx})">${escapeHtml(a.name)}</div>`).join('') + `</div>`;
+      html += `<div class="sec-label">同份菜單加料（可複選，直接併入本筆）</div><div class="opt-grid">` + d.availableAddons.map((a, idx) => {
+        const pLabel = Number(a.price) > 0 ? ` (+$${a.price})` : '';
+        return `<div class="opt-btn ${d.selectedAddons.includes(idx) ? selClass : ''}" onclick="toggleDraftAddon(${idx})">${escapeHtml(a.name)}${pLabel}</div>`;
+      }).join('') + `</div>`;
     }
     let qtyOptions = '';
     for (let n = 1; n <= 30; n++) {
